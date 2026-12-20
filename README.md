@@ -61,26 +61,6 @@ KeepConnect Pro integrates multiple native engines and protocol bridges behind a
 
 ---
 
-## Building Locally
-
-### Prerequisites
-- **Android Studio** (or Android SDK Platform 34 & Build-Tools `36.0.0`)
-- **JDK 25** (configured via `gradle/gradle-daemon-jvm.properties`)
-- **Gradle 9.5.1** (via `./gradlew`)
-
-### Build Full Release APKs
-```bash
-./gradlew assembleRelease --no-configuration-cache
-```
-Output APKs are generated in `app/build/outputs/apk/release/`:
-- `app-arm64-v8a-release.apk`
-- `app-armeabi-v7a-release.apk`
-- `app-universal-release.apk`
-
-> **Release Signing & Private Endpoints:** Copy `local_private.properties.example` to `local_private.properties` (git-ignored) if you want custom Update/Push/Worker endpoints, and provide a local `keystore.properties` (git-ignored) or GitHub Actions Secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) for signed CI builds.
-
----
-
 ## License
 
 This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see the [LICENSE](LICENSE) file for details.
