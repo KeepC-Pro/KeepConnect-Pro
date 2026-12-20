@@ -59,7 +59,6 @@ KeepConnect Pro integrates multiple native engines and protocol bridges behind a
 - **Rust** (`native/rust/`) — Aether / WARP / MASQUE endpoint, obfuscation noise, and CLI argument validator
 - **C++17** (`native/cpp/`) — Native Android TUN IPv4/IPv6 packet inspector, RFC 1071 checksum, DNS & TLS SNI parser
 - **JavaScript** (`cloudflare-worker/src/worker.js`) — Cloudflare Worker edge backend
-- **PowerShell & Shell** (`publish_update.ps1`, `gradlew`) — Automated version bumping, signed APK building, SHA-256 manifest generation, and deployment
 
 ---
 
