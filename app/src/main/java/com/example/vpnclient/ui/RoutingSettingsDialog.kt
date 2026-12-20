@@ -9,7 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +31,7 @@ fun RoutingSettingsDialog(
     onSaved: () -> Unit
 ) {
     val context = LocalContext.current
-  val isFa = AppTheme.isFa
+    val isFa = AppTheme.isFa
     val prefs = remember { context.getSharedPreferences("ngozar_settings_prefs", Context.MODE_PRIVATE) }
 
     var domainStrategy by remember {
@@ -59,179 +59,141 @@ fun RoutingSettingsDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(0.dp),
-            color = AppTheme.SurfaceCard,
-            border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.BorderSubtle)
-        ) {
+        KpcSculptedBackdrop {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(18.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isFa) "تنظیمات مسیریابی (Routing)" else "Routing Setting",
-                        color = AppTheme.GrayLight,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = AppTheme.GrayMuted)
-                    }
-                }
-
-                HorizontalDivider(color = AppTheme.BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
-
-                // 1. Domain Strategy Section
-                Text(
-                    text = if (isFa) "استراتژی دامنه (Domain Strategy)" else "Domain Strategy",
-                    color = Color(0xFF14B8A6),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.5.sp
+                KpcSculptedHeaderCard(
+                    title = if (isFa) "تنظیمات مسیریابی (Routing)" else "Routing Setting",
+                    subtitle = if (isFa) "استراتژی دامنه و قوانین هوشمند ترافیک" else "Domain strategy & traffic routing rules",
+                    icon = Icons.Rounded.Lan,
+                    colorStart = Color(0xFF14B8A6),
+                    colorEnd = Color(0xFF0F766E),
+                    onDismiss = onDismiss
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    strategies.forEach { strategy ->
-                        val selected = domainStrategy == strategy
-                        Surface(
-                            color = if (selected) Color(0xFF024F4D) else AppTheme.SurfaceDark,
-                            shape = RoundedCornerShape(8.dp),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (selected) Color(0xFF14B8A6) else AppTheme.BorderSubtle
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    domainStrategy = strategy
-                                    com.example.vpnclient.core.KpcToast.makeText(context, if (AppTheme.isFa) "استراتژی دامنه: $strategy ✓" else "Domain Strategy: $strategy ✓", android.widget.Toast.LENGTH_SHORT).show()
-                                }
+                    // Card 1: Domain Strategy
+                    Settings3DCard(accent = Color(0xFF06B6D4)) {
+                        Settings3DSectionHeader(
+                            title = if (isFa) "استراتژی دامنه (Domain Strategy)" else "Domain Strategy",
+                            subtitle = if (isFa) "نحوه تطبیق دامنه‌ها و آی‌پی‌ها در هسته" else "How hostnames & IPs match routing rules",
+                            icon = Icons.Rounded.Dns,
+                            colorStart = Color(0xFF06B6D4),
+                            colorEnd = Color(0xFF0284C7)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = strategy,
-                                color = if (selected) Color.White else AppTheme.GrayMuted,
-                                fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier
-                                    .padding(vertical = 10.dp)
-                                    .fillMaxWidth(),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            strategies.forEach { strategy ->
+                                Settings3DKeycap(
+                                    label = strategy,
+                                    selected = domainStrategy == strategy,
+                                    accentStart = Color(0xFF14B8A6),
+                                    accentEnd = Color(0xFF0F766E),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    domainStrategy = strategy
+                                    com.example.vpnclient.core.KpcToast.makeText(
+                                        context,
+                                        if (AppTheme.isFa) "استراتژی دامنه: $strategy ✓" else "Domain Strategy: $strategy ✓",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        }
+                    }
+
+                    // Card 2: Routing Rules
+                    Settings3DCard(accent = Color(0xFF14B8A6)) {
+                        Settings3DSectionHeader(
+                            title = if (isFa) "قوانین مسیریابی (Routing Rules)" else "Routing Rules",
+                            subtitle = if (isFa) "کنترل QUIC، تبلیغات، گوگل و شبکه داخلی" else "Control QUIC, AdBlock, Google & private LAN",
+                            icon = Icons.Rounded.Rule,
+                            colorStart = Color(0xFF14B8A6),
+                            colorEnd = Color(0xFF059669)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            RoutingRuleItemRow(
+                                title = if (isFa) "مسدودسازی UDP 443 (QUIC)" else "UDP 443",
+                                tagBadge = "[block]",
+                                badgeColor = Color(0xFFFF5252),
+                                checked = blockUdp443,
+                                onCheckedChange = { blockUdp443 = it }
+                            )
+                            Settings3DSubDivider()
+                            RoutingRuleItemRow(
+                                title = if (isFa) "مسدودسازی تبلیغات {category-ads-all}" else "AdBlock {category-ads-all}",
+                                tagBadge = "[block]",
+                                badgeColor = Color(0xFFF59E0B),
+                                checked = blockAds,
+                                onCheckedChange = { blockAds = it }
+                            )
+                            Settings3DSubDivider()
+                            RoutingRuleItemRow(
+                                title = if (isFa) "گوگل {geosite:google}" else "Google {geosite:google}",
+                                tagBadge = "[proxy]",
+                                badgeColor = Color(0xFF2DD4BF),
+                                checked = googleGeosite,
+                                onCheckedChange = { googleGeosite = it }
+                            )
+                            Settings3DSubDivider()
+                            RoutingRuleItemRow(
+                                title = if (isFa) "آی‌پی محلی {geoip:private}" else "IP {geoip:private}",
+                                tagBadge = "[direct]",
+                                badgeColor = Color(0xFF10B981),
+                                checked = privateGeoip,
+                                onCheckedChange = { privateGeoip = it }
+                            )
+                            Settings3DSubDivider()
+                            RoutingRuleItemRow(
+                                title = if (isFa) "دامنه محلی {geosite:private}" else "{geosite:private}",
+                                tagBadge = "[direct]",
+                                badgeColor = Color(0xFF10B981),
+                                checked = privateGeosite,
+                                onCheckedChange = { privateGeosite = it }
                             )
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(18.dp))
-                // 2. Routing Rules Section
-                Text(
-                    text = if (isFa) "قوانین مسیریابی (Routing Rules)" else "Routing Rules",
-                    color = Color(0xFF14B8A6),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.5.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(AppTheme.SurfaceDark)
-                        .border(1.dp, AppTheme.BorderSubtle, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    // Rule A: UDP 443 [block]
-                    RoutingRuleItemRow(
-                        title = if (isFa) "مسدودسازی UDP 443 (QUIC)" else "UDP 443",
-                        tagBadge = "[block]",
-                        badgeColor = Color(0xFFFF5252),
-                        checked = blockUdp443,
-                        onCheckedChange = { blockUdp443 = it }
-                    )
-                    HorizontalDivider(color = AppTheme.BorderSubtle, thickness = 0.6.dp)
 
-                    // Rule A2: AdBlock {geosite:category-ads-all} [block]
-                    RoutingRuleItemRow(
-                        title = if (isFa) "مسدودسازی تبلیغات {category-ads-all}" else "AdBlock {category-ads-all}",
-                        tagBadge = "[block]",
-                        badgeColor = Color(0xFFF59E0B),
-                        checked = blockAds,
-                        onCheckedChange = { blockAds = it }
-                    )
-                    HorizontalDivider(color = AppTheme.BorderSubtle, thickness = 0.6.dp)
-
-                    // Rule B: Google {geosite:google}
-                    RoutingRuleItemRow(
-                        title = if (isFa) "گوگل {geosite:google}" else "Google {geosite:google}",
-                        tagBadge = "[proxy]",
-                        badgeColor = Color(0xFF2DD4BF),
-                        checked = googleGeosite,
-                        onCheckedChange = { googleGeosite = it }
-                    )
-                    HorizontalDivider(color = AppTheme.BorderSubtle, thickness = 0.6.dp)
-
-                    // Rule C: IP {geoip:private}
-                    RoutingRuleItemRow(
-                        title = if (isFa) "آی‌پی محلی {geoip:private}" else "IP {geoip:private}",
-                        tagBadge = "[direct]",
-                        badgeColor = Color(0xFF00E676),
-                        checked = privateGeoip,
-                        onCheckedChange = { privateGeoip = it }
-                    )
-                    HorizontalDivider(color = AppTheme.BorderSubtle, thickness = 0.6.dp)
-
-                    // Rule D: {geosite:private}
-                    RoutingRuleItemRow(
-                        title = if (isFa) "دامنه محلی {geosite:private}" else "{geosite:private}",
-                        tagBadge = "[direct]",
-                        badgeColor = Color(0xFF00E676),
-                        checked = privateGeosite,
-                        onCheckedChange = { privateGeosite = it }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // Save & Cancel Buttons
+                // Bottom Save & Cancel Bar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(containerColor = AppTheme.SurfaceHover),
+                    KpcSculptedSecondaryButton(
+                        label = if (isFa) "انصراف" else "Cancel",
+                        accent = S3D.textMuted,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
+                        onClick = onDismiss
+                    )
+                    KpcSculptedPrimaryButton(
+                        label = if (isFa) "ذخیره تنظیمات" else "Save",
+                        icon = Icons.Rounded.Check,
+                        colorStart = Color(0xFF14B8A6),
+                        colorEnd = Color(0xFF059669),
+                        modifier = Modifier.weight(1.35f)
                     ) {
-                        Text(if (isFa) "انصراف" else "Cancel", color = AppTheme.GrayMuted, fontWeight = FontWeight.SemiBold)
-                    }
-                    Button(
-                        onClick = {
-                            prefs.edit()
-                                .putString("routing_domain_strategy", domainStrategy)
-                                .putBoolean("routing_udp_443_block", blockUdp443)
-                                .putBoolean("routing_block_ads", blockAds)
-                                .putBoolean("routing_geosite_google", googleGeosite)
-                                .putBoolean("routing_geoip_private", privateGeoip)
-                                .putBoolean("routing_geosite_private", privateGeosite)
-                                .apply()
-                            ConfigGenerator.syncRoutingPrefs(context)
-                            onSaved()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF024F4D)),
-                        modifier = Modifier.weight(1.3f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(if (isFa) "ذخیره" else "Save", color = Color.White, fontWeight = FontWeight.Bold)
+                        prefs.edit()
+                            .putString("routing_domain_strategy", domainStrategy)
+                            .putBoolean("routing_udp_443_block", blockUdp443)
+                            .putBoolean("routing_block_ads", blockAds)
+                            .putBoolean("routing_geosite_google", googleGeosite)
+                            .putBoolean("routing_geoip_private", privateGeoip)
+                            .putBoolean("routing_geosite_private", privateGeosite)
+                            .apply()
+                        ConfigGenerator.syncRoutingPrefs(context)
+                        onSaved()
                     }
                 }
             }
@@ -247,52 +209,66 @@ private fun RoutingRuleItemRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (checked) badgeColor.copy(alpha = if (AppTheme.isLight) 0.08f else 0.10f)
+                else Color.Transparent
+            )
+            .clickable {
+                val next = !checked
+                onCheckedChange(next)
+                com.example.vpnclient.core.KpcToast.makeText(
+                    context,
+                    if (AppTheme.isFa) "$title $tagBadge: ${if (next) "روشن" else "خاموش"} ✓" else "$title $tagBadge: ${if (next) "ON" else "OFF"} ✓",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
+        Column(
+            modifier = Modifier.weight(1f).padding(end = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = title,
-                color = AppTheme.GrayLight,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.Monospace
+                color = S3D.textPrimary,
+                fontSize = 12.2.sp,
+                fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Surface(
-                color = badgeColor.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(5.dp),
-                border = androidx.compose.foundation.BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.45f))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(badgeColor.copy(alpha = 0.15f))
+                    .border(0.75.dp, badgeColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 7.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = tagBadge,
                     color = badgeColor,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = FontFamily.Monospace
                 )
             }
         }
-        val context = LocalContext.current
-  val isFa = AppTheme.isFa
-        Switch(
+        Settings3DSwitch(
             checked = checked,
+            accentStart = badgeColor,
+            accentEnd = badgeColor.copy(alpha = 0.78f),
             onCheckedChange = {
                 onCheckedChange(it)
-                com.example.vpnclient.core.KpcToast.makeText(context, if (AppTheme.isFa) "$title $tagBadge: ${if (it) "روشن" else "خاموش"} ✓" else "$title $tagBadge: ${if (it) "ON" else "OFF"} ✓", android.widget.Toast.LENGTH_SHORT).show()
-            },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF024F4D)
-            )
+                com.example.vpnclient.core.KpcToast.makeText(
+                    context,
+                    if (AppTheme.isFa) "$title $tagBadge: ${if (it) "روشن" else "خاموش"} ✓" else "$title $tagBadge: ${if (it) "ON" else "OFF"} ✓",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
         )
     }
 }

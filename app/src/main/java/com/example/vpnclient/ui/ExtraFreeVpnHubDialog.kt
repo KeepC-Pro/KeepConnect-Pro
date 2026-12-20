@@ -75,83 +75,43 @@ fun ExtraFreeVpnHubDialog(
     var sshTesting by remember { mutableStateOf(false) }
 
     @Composable
-    fun tfColors() = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = AppTheme.GrayLight,
-        unfocusedTextColor = AppTheme.GrayLight,
-        focusedBorderColor = accent,
-        unfocusedBorderColor = AppTheme.ConfigCardBorder
-    )
+    fun tfColors() = kpcSculptedTextFieldColors(accent)
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(0.dp),
-            color = AppTheme.SurfaceCard
-        ) {
+        KpcSculptedBackdrop {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = if (isFa) "سرویس‌های رایگان و تونل SSH" else "Free VPN Services & SSH Tunnel",
-                            color = AppTheme.GrayLight,
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = "Opera VPN • Riseup VPN • SSH SOCKS5",
-                            color = accent,
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = AppTheme.GrayMuted)
-                    }
-                }
+                KpcSculptedHeaderCard(
+                    title = if (isFa) "سرویس‌های رایگان و تونل SSH" else "Free VPN Services & SSH Tunnel",
+                    subtitle = "Opera VPN • Riseup VPN • SSH SOCKS5",
+                    icon = Icons.Rounded.Language,
+                    colorStart = Color(0xFFF97316),
+                    colorEnd = Color(0xFFEA580C),
+                    onDismiss = onDismiss
+                )
 
-                // 3-Tab Switcher
-                Surface(
-                    color = AppTheme.ConfigCardBg,
-                    shape = RoundedCornerShape(11.dp),
-                    border = BorderStroke(0.85.dp, AppTheme.ConfigCardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Sculpted 3-Tab Switcher
+                Settings3DCard(accent = accent) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
-                            Triple(0, Icons.Rounded.Language, "Opera VPN"),
-                            Triple(1, Icons.Rounded.Shield, "Riseup VPN"),
-                            Triple(2, Icons.Rounded.Terminal, "SSH Tunnel")
-                        ).forEach { (id, ic, lbl) ->
-                            val sel = activeTab == id
-                            Surface(
-                                color = if (sel) Color(0xFF024F4D) else Color.Transparent,
-                                shape = RoundedCornerShape(8.dp),
-                                border = if (sel) BorderStroke(0.8.dp, accent.copy(alpha = 0.65f)) else null,
-                                modifier = Modifier.weight(1f).height(36.dp).clickable { activeTab = id }
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(ic, contentDescription = null, tint = if (sel) Color(0xFF5EEAD4) else AppTheme.GrayMuted, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(lbl, color = if (sel) Color.White else AppTheme.GrayMuted, fontSize = 10.sp, fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
+                            Triple(0, "Opera VPN", Color(0xFFF97316) to Color(0xFFEA580C)),
+                            Triple(1, "Riseup VPN", Color(0xFF10B981) to Color(0xFF059669)),
+                            Triple(2, "SSH Tunnel", Color(0xFF06B6D4) to Color(0xFF0284C7))
+                        ).forEach { (id, lbl, grad) ->
+                            Settings3DKeycap(
+                                label = lbl,
+                                selected = activeTab == id,
+                                accentStart = grad.first,
+                                accentEnd = grad.second,
+                                modifier = Modifier.weight(1f)
+                            ) { activeTab = id }
                         }
                     }
                 }
@@ -316,8 +276,8 @@ fun ExtraFreeVpnHubDialog(
                                         fontSize = 10.sp
                                     )
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        KpcModernSelectChip(label = "TCP 443 (Recommended)", selected = riseupTcp, pillShape = false, modifier = Modifier.weight(1f), onClick = { riseupTcp = true })
-                                        KpcModernSelectChip(label = "UDP 1194 (Fast)", selected = !riseupTcp, pillShape = false, modifier = Modifier.weight(1f), onClick = { riseupTcp = false })
+                                        KpcModernSelectChip(label = "TCP (80 / 1194)", selected = riseupTcp, pillShape = false, modifier = Modifier.weight(1f), onClick = { riseupTcp = true })
+                                        KpcModernSelectChip(label = "UDP (1194 / 53)", selected = !riseupTcp, pillShape = false, modifier = Modifier.weight(1f), onClick = { riseupTcp = false })
                                     }
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Button(
@@ -378,7 +338,18 @@ fun ExtraFreeVpnHubDialog(
                                             Button(
                                                 onClick = {
                                                     val uri = RiseupVpnEngine.buildOpenVpnUri(bundle, gw, preferTcp = riseupTcp)
-                                                    val p = if (riseupTcp) (gw.tcpPorts.firstOrNull { it == 443 } ?: gw.tcpPorts.firstOrNull() ?: 443) else (gw.udpPorts.firstOrNull() ?: 1194)
+                                                    val p = if (riseupTcp) {
+                                                        gw.tcpPorts.firstOrNull { it == 443 }
+                                                            ?: gw.tcpPorts.firstOrNull { it == 80 }
+                                                            ?: gw.tcpPorts.firstOrNull { it == 1194 }
+                                                            ?: gw.tcpPorts.firstOrNull()
+                                                            ?: 1194
+                                                    } else {
+                                                        gw.udpPorts.firstOrNull { it == 1194 }
+                                                            ?: gw.udpPorts.firstOrNull { it == 53 }
+                                                            ?: gw.udpPorts.firstOrNull()
+                                                            ?: 1194
+                                                    }
                                                     val node = ServerNode(
                                                         id = UUID.randomUUID().toString(),
                                                         name = "Riseup VPN • ${gw.countryCode} ${gw.location}",

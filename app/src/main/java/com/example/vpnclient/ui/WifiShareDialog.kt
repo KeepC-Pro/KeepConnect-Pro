@@ -101,12 +101,7 @@ fun WifiShareConfigDialog(onDismiss: () -> Unit) {
     }
 
     @Composable
-    fun tfColors() = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = AppTheme.GrayLight,
-        unfocusedTextColor = AppTheme.GrayLight,
-        focusedBorderColor = accent,
-        unfocusedBorderColor = AppTheme.ConfigCardBorder
-    )
+    fun tfColors() = kpcSculptedTextFieldColors(accent)
 
     val running = WifiShareProxyServer.isRunning
     val rootActive = WifiShareProxyServer.isRootHotspotActive
@@ -124,29 +119,20 @@ fun WifiShareConfigDialog(onDismiss: () -> Unit) {
     val pacUrl = remember(primaryIp, displayHttpPort) { WifiShareProxyServer.buildPacUrl(primaryIp, displayHttpPort) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = AppTheme.PureBlack) {
-            Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                // Header
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isFa) "اشتراک کامل روی WiFi (همه برنامه‌ها)" else "Share on WiFi (Full-Device & Hotspot)",
-                            color = accent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = when {
-                                rootActive -> "ROOT TUNNEL LIVE • ${WifiShareProxyServer.activeRootInfo}"
-                                running -> "LIVE (TCP+UDP) • $primaryIp • Users: ${WifiShareProxyServer.activeClientsSnapshot.size}/${if (maxUsers == 0) "∞" else maxUsers}"
-                                else -> if (isFa) "تونل تلگرام، تمام برنامه‌ها (TCP+UDP) و Root Hotspot" else "Telegram QR, Full-Device SOCKS5 (UDP) & Root Hotspot"
-                            },
-                            color = if (running || rootActive) Color(0xFF4ADE80) else AppTheme.GrayMuted,
-                            fontSize = 9.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = AppTheme.GrayMuted)
-                    }
-                }
+        KpcSculptedBackdrop {
+            Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                KpcSculptedHeaderCard(
+                    title = if (isFa) "اشتراک کامل روی WiFi (همه برنامه‌ها)" else "Share on WiFi (Full-Device & Hotspot)",
+                    subtitle = when {
+                        rootActive -> "ROOT TUNNEL LIVE • ${WifiShareProxyServer.activeRootInfo}"
+                        running -> "LIVE (TCP+UDP) • $primaryIp • Users: ${WifiShareProxyServer.activeClientsSnapshot.size}/${if (maxUsers == 0) "∞" else maxUsers}"
+                        else -> if (isFa) "تونل تلگرام، تمام برنامه‌ها (TCP+UDP) و Root Hotspot" else "Telegram QR, Full-Device SOCKS5 (UDP) & Root Hotspot"
+                    },
+                    icon = Icons.Rounded.WifiTethering,
+                    colorStart = Color(0xFF38BDF8),
+                    colorEnd = Color(0xFF0284C7),
+                    onDismiss = onDismiss
+                )
 
                 // 3-Tab Navigation Bar
                 Surface(color = AppTheme.ConfigCardBg, shape = RoundedCornerShape(11.dp), border = BorderStroke(0.85.dp, AppTheme.ConfigCardBorder), modifier = Modifier.fillMaxWidth()) {
@@ -508,30 +494,26 @@ fun WifiShareConfigDialog(onDismiss: () -> Unit) {
                 }
 
                 // Bottom Master Start / Stop Button
-                Button(
-                    onClick = {
-                        if (running) {
-                            scope.launch {
-                                withContext(Dispatchers.IO) { WifiShareProxyServer.stop() }
-                                statusMsg = if (isFa) "✓ اشتراک‌گذاری WiFi متوقف شد" else "✓ Share on WiFi stopped"
-                            }
-                        } else {
-                            persistOptions()
-                            scope.launch {
-                                val (_, msg) = withContext(Dispatchers.IO) { WifiShareProxyServer.start(context) }
-                                statusMsg = msg
-                            }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = if (running) Color(0xFFB91C1C) else Color(0xFF024F4D)),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                KpcSculptedPrimaryButton(
+                    label = if (running) (if (isFa) "توقف Share on WiFi" else "Stop Share on WiFi")
+                    else (if (isFa) "شروع Share on WiFi (TCP + UDP)" else "Start Share on WiFi (TCP + UDP)"),
+                    icon = if (running) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                    colorStart = if (running) Color(0xFFEF4444) else Color(0xFF06B6D4),
+                    colorEnd = if (running) Color(0xFFB91C1C) else Color(0xFF0D9488),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = if (running) (if (isFa) "■ توقف Share on WiFi" else "■ Stop Share on WiFi")
-                        else (if (isFa) "▶ شروع Share on WiFi (TCP + UDP)" else "▶ Start Share on WiFi (TCP + UDP)"),
-                        color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp
-                    )
+                    if (running) {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { WifiShareProxyServer.stop() }
+                            statusMsg = if (isFa) "✓ اشتراک‌گذاری WiFi متوقف شد" else "✓ Share on WiFi stopped"
+                        }
+                    } else {
+                        persistOptions()
+                        scope.launch {
+                            val (_, msg) = withContext(Dispatchers.IO) { WifiShareProxyServer.start(context) }
+                            statusMsg = msg
+                        }
+                    }
                 }
             }
         }

@@ -141,7 +141,7 @@ enum class ThemeMode(val label: String) {
     LIGHT("Light"),
     DARK("Dark"),
     AUTO("Auto"),
-    KEEP_THEME("KeepTheme")
+    KEEP_THEME("Aurora")
 }
 
 object AppTheme {
@@ -1313,9 +1313,14 @@ fun MainVpnScreen() {
         label = "toolsArrowDeg"
       )
             ModalDrawerSheet(
-                drawerContainerColor = AppTheme.SurfaceDark,
+                drawerContainerColor = when {
+                    AppTheme.isKeepTheme -> KeepThemePalette.ObsidianDeep
+                    AppTheme.isLight -> Color(0xFFEEF3F8)
+                    else -> Color(0xFF060A13)
+                },
+                drawerShape = RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp),
                 modifier = Modifier
-                    .width(256.dp)
+                    .width(274.dp)
                     .then(
                         if (AppTheme.isKeepTheme) Modifier.border(
                             width = 1.1.dp,
@@ -1326,274 +1331,360 @@ fun MainVpnScreen() {
                                     KeepThemePalette.AuroraCyan.copy(alpha = 0.55f)
                                 )
                             ),
-                            shape = RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp)
+                            shape = RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp)
                         ) else if (!AppTheme.isLight) Modifier.border(
-                            width = 0.8.dp,
+                            width = 0.9.dp,
                             brush = Brush.verticalGradient(
-                                listOf(Color(0x442DD4BF), Color(0xFF153147), Color(0x22024F4D))
+                                listOf(Color(0x4406B6D4), Color(0xFF1E2D45), Color(0x336366F1))
                             ),
-                            shape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
+                            shape = RoundedCornerShape(topEnd = 22.dp, bottomEnd = 22.dp)
                         ) else Modifier
                     )
             ) {
+                @Composable
+                fun DrawerSculptedRow(
+                    label: String,
+                    icon: ImageVector? = null,
+                    colorStart: Color = Color(0xFF06B6D4),
+                    colorEnd: Color = Color(0xFF6366F1),
+                    selected: Boolean = false,
+                    customLeading: (@Composable () -> Unit)? = null,
+                    trailing: (@Composable () -> Unit)? = null,
+                    onClick: () -> Unit
+                ) {
+                    val rowShape = RoundedCornerShape(13.dp)
+                    val rowBg = when {
+                        selected && AppTheme.isKeepTheme -> Brush.horizontalGradient(
+                            listOf(KeepThemePalette.CardSelectedTop, Color(0xFF1A1240))
+                        )
+                        selected && AppTheme.isLight -> Brush.horizontalGradient(
+                            listOf(Color(0xFFE0F2FE), Color(0xFFEEF6FF))
+                        )
+                        selected -> Brush.horizontalGradient(
+                            listOf(Color(0xFF13243B), Color(0xFF0E1A2E))
+                        )
+                        AppTheme.isKeepTheme -> Brush.horizontalGradient(
+                            listOf(Color(0x88130D2E), Color(0x660B0720))
+                        )
+                        AppTheme.isLight -> Brush.horizontalGradient(
+                            listOf(Color(0xFFF6F9FD), Color(0xFFEEF4FA))
+                        )
+                        else -> Brush.horizontalGradient(
+                            listOf(Color(0xFF0D1524), Color(0xFF0A111D))
+                        )
+                    }
+                    val rowBorder = when {
+                        selected && AppTheme.isKeepTheme -> KeepThemePalette.SacredGold.copy(alpha = 0.75f)
+                        selected -> colorStart.copy(alpha = 0.65f)
+                        AppTheme.isKeepTheme -> KeepThemePalette.BorderAmethyst.copy(alpha = 0.55f)
+                        AppTheme.isLight -> Color(0xFFD5E1EE)
+                        else -> Color(0xFF1B2940)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .background(rowBg)
+                            .border(width = if (selected) 1.dp else 0.75.dp, color = rowBorder, shape = rowShape)
+                            .clickable { onClick() }
+                            .padding(horizontal = 9.dp, vertical = 7.5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (customLeading != null) {
+                            customLeading()
+                        } else if (icon != null) {
+                            Settings3DIconOrb(
+                                icon = icon,
+                                colorStart = colorStart,
+                                colorEnd = colorEnd,
+                                size = 30.dp,
+                                iconSize = 16.dp
+                            )
+                        }
+                        Text(
+                            text = label,
+                            color = if (selected) (if (AppTheme.isKeepTheme) KeepThemePalette.SacredGoldSoft else AppTheme.GrayLight) else AppTheme.GrayLight,
+                            fontSize = 12.2.sp,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (trailing != null) {
+                            trailing()
+                        }
+                    }
+                }
+
+                @Composable
+                fun DrawerSectionTitle(text: String, accent: Color) {
+                    Text(
+                        text = text,
+                        color = accent,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 0.6.sp,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                    )
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
-                        .padding(vertical = 8.dp)
+                        .padding(horizontal = 11.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (AppTheme.isKeepTheme) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                                .shadow(10.dp, RoundedCornerShape(14.dp), ambientColor = KeepThemePalette.RoyalAmethyst.copy(alpha = 0.55f))
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(KeepThemePalette.CardSelectedTop, KeepThemePalette.CardBottom)
-                                    )
-                                )
-                                .border(
-                                    1.dp,
-                                    Brush.horizontalGradient(
-                                        listOf(KeepThemePalette.SacredGold.copy(alpha = 0.75f), KeepThemePalette.AuroraCyan.copy(alpha = 0.65f), KeepThemePalette.RoyalAmethyst.copy(alpha = 0.75f))
-                                    ),
-                                    RoundedCornerShape(14.dp)
-                                )
-                                .padding(horizontal = 11.dp, vertical = 9.dp)
+                    // Sculpted Brand Header Card
+                    Settings3DCard(
+                        accent = if (AppTheme.isKeepTheme) KeepThemePalette.SacredGold else Color(0xFF06B6D4)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                KeepThemeFlowerMedallionMini(modifier = Modifier.size(34.dp))
-                                Column {
-                                    Text(
-                                        text = "KeepTheme 3D",
-                                        color = KeepThemePalette.SacredGoldSoft,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                    Text(
-                                        text = if (isFa) "پوسته اختصاصی گل حیات" else "Sacred Flower Aurora",
-                                        color = KeepThemePalette.LavenderMuted,
-                                        fontSize = 9.5.sp
-                                    )
-                                }
+                            if (AppTheme.isKeepTheme) {
+                                KeepThemeFlowerMedallionMini(modifier = Modifier.size(38.dp))
+                            } else {
+                                Settings3DIconOrb(
+                                    icon = Icons.Rounded.Shield,
+                                    colorStart = Color(0xFF06B6D4),
+                                    colorEnd = Color(0xFF6366F1),
+                                    size = 38.dp,
+                                    iconSize = 20.dp
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "KeepConnect Pro",
+                                    color = if (AppTheme.isKeepTheme) KeepThemePalette.SacredGoldSoft else AppTheme.GrayLight,
+                                    fontSize = 13.8.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                Text(
+                                    text = if (isConnected) (if (isFa) "متصل • ${CoreBridge.activeEngineLabel}" else "Connected • ${CoreBridge.activeEngineLabel}")
+                                    else (if (isFa) "مرکز کنترل شبکه و ابزارها" else "Multi-Core VPN & Toolkit"),
+                                    color = if (isConnected) Color(0xFF34D399) else AppTheme.GrayMuted,
+                                    fontSize = 9.6.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
-                    } else {
-                        Spacer(modifier = Modifier.height(6.dp))
                     }
-                    NavigationDrawerItem(
-                        label = { Text(if (isFa) "\u062a\u0646\u0638\u06cc\u0645\u0627\u062a" else "Settings", color = AppTheme.GrayLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                        selected = currentTab == 1,
-                        icon = { KpcDrawerIconBadge(Icons.Rounded.Tune, AppTheme.AccentTeal) },
-                        onClick = {
-                            currentTab = 1
-                            coroutineScope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                        colors = NavigationDrawerItemDefaults.colors(selectedContainerColor = AppTheme.SurfaceHover)
-                    )
 
-                    HorizontalDivider(color = AppTheme.BorderSubtle.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                    // Card 1: Main Control & Network
+                    Settings3DCard(accent = Color(0xFF06B6D4)) {
+                        DrawerSectionTitle(
+                            text = if (isFa) "تنظیمات و شبکه" else "CONTROL & NETWORK",
+                            accent = Color(0xFF06B6D4)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DrawerSculptedRow(
+                                label = if (isFa) "\u062a\u0646\u0638\u06cc\u0645\u0627\u062a" else "Settings",
+                                icon = Icons.Rounded.Tune,
+                                colorStart = Color(0xFF06B6D4),
+                                colorEnd = Color(0xFF0D9488),
+                                selected = currentTab == 1
+                            ) {
+                                currentTab = 1
+                                coroutineScope.launch { drawerState.close() }
+                            }
+                            DrawerSculptedRow(
+                                label = if (isFa) "\u062a\u0641\u06a9\u06cc\u06a9 \u0628\u0631\u0646\u0627\u0645\u0647\u200c\u0647\u0627 (Split Tunnel)" else "Split Tunneling",
+                                icon = Icons.AutoMirrored.Rounded.AltRoute,
+                                colorStart = Color(0xFF38BDF8),
+                                colorEnd = Color(0xFF2563EB)
+                            ) {
+                                coroutineScope.launch { drawerState.close() }
+                                showAppFilterDialog = true
+                            }
+                            DrawerSculptedRow(
+                                label = if (isFa) "\u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u0645\u0633\u06cc\u0631\u06cc\u0627\u0628\u06cc (Routing)" else "Routing Setting",
+                                icon = Icons.Rounded.Lan,
+                                colorStart = Color(0xFF14B8A6),
+                                colorEnd = Color(0xFF0F766E)
+                            ) {
+                                coroutineScope.launch { drawerState.close() }
+                                showRoutingSettingDialog = true
+                            }
+                            DrawerSculptedRow(
+                                label = if (isFa) "\u0645\u062f\u06cc\u0631\u06cc\u062a \u0627\u0634\u062a\u0631\u0627\u06a9\u200c\u0647\u0627 (Subscription)" else "Subscription Group Setting",
+                                icon = Icons.Rounded.CloudSync,
+                                colorStart = Color(0xFF10B981),
+                                colorEnd = Color(0xFF059669)
+                            ) {
+                                coroutineScope.launch { drawerState.close() }
+                                showSubscriptionDialog = true
+                            }
+                            DrawerSculptedRow(
+                                label = if (isFa) "\u06af\u0632\u0627\u0631\u0634 \u0633\u06cc\u0633\u062a\u0645 (KeepLog)" else "KeepLog",
+                                icon = Icons.Rounded.MonitorHeart,
+                                colorStart = Color(0xFF2DD4BF),
+                                colorEnd = Color(0xFF0284C7)
+                            ) {
+                                coroutineScope.launch { drawerState.close() }
+                                AppLogger.init(context)
+                                AppLogger.showLogDialog = true
+                            }
+                        }
+                    }
 
-                    NavigationDrawerItem(
-                        label = { Text(if (isFa) "\u062a\u0641\u06a9\u06cc\u06a9 \u0628\u0631\u0646\u0627\u0645\u0647\u200c\u0647\u0627 (Split Tunnel)" else "Split Tunneling", color = AppTheme.GrayLight, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
-                        selected = false,
-                        icon = { KpcDrawerIconBadge(Icons.AutoMirrored.Rounded.AltRoute, Color(0xFF38BDF8)) },
-                        onClick = {
-                            coroutineScope.launch { drawerState.close() }
-                            showAppFilterDialog = true
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
-
-                    NavigationDrawerItem(
-                        label = { Text(if (isFa) "\u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u0645\u0633\u06cc\u0631\u06cc\u0627\u0628\u06cc (Routing)" else "Routing Setting", color = AppTheme.GrayLight, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
-                        selected = false,
-                        icon = { KpcDrawerIconBadge(Icons.Rounded.Lan, AppTheme.AccentTeal) },
-                        onClick = {
-                            coroutineScope.launch { drawerState.close() }
-                            showRoutingSettingDialog = true
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
-                    NavigationDrawerItem(
-                        label = { Text(if (isFa) "\u0645\u062f\u06cc\u0631\u06cc\u062a \u0627\u0634\u062a\u0631\u0627\u06a9\u200c\u0647\u0627 (Subscription)" else "Subscription Group Setting", color = AppTheme.GrayLight, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
-                        selected = false,
-                        icon = { KpcDrawerIconBadge(Icons.Rounded.CloudSync, Color(0xFF34D399)) },
-                        onClick = {
-                            coroutineScope.launch { drawerState.close() }
-                            showSubscriptionDialog = true
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
-
-                    NavigationDrawerItem(
-                        label = { Text(if (isFa) "\u06af\u0632\u0627\u0631\u0634 \u0633\u06cc\u0633\u062a\u0645 (KeepLog)" else "KeepLog", color = AppTheme.GrayLight, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
-                        selected = false,
-                        icon = { KpcDrawerIconBadge(Icons.Rounded.MonitorHeart, Color(0xFF2DD4BF)) },
-                        onClick = {
-                            coroutineScope.launch { drawerState.close() }
-                            AppLogger.init(context)
-                            AppLogger.showLogDialog = true
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
-
-                    HorizontalDivider(color = AppTheme.BorderSubtle.copy(alpha = 0.7f), modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-
-                    NavigationDrawerItem(
-                        label = { Text(if (isFa) "\u0628\u0631\u0631\u0633\u06cc \u0628\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06cc" else "Check for Update", color = AppTheme.GrayLight, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
-                        selected = false,
-                        icon = { KpcDrawerIconBadge(Icons.Rounded.SystemUpdate, Color(0xFF38BDF8)) },
-                        onClick = {
-                            coroutineScope.launch { drawerState.close() }
-                            showCheckUpdateDialog = true
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
-
-                    NavigationDrawerItem(
-                        label = { Text(if (isFa) "\u067e\u0634\u062a\u06cc\u0628\u0627\u0646\u200c\u06af\u06cc\u0631\u06cc \u0648 \u0628\u0627\u0632\u06cc\u0627\u0628\u06cc" else "Backup and Restore", color = AppTheme.GrayLight, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
-                        selected = false,
-                        icon = { KpcDrawerIconBadge(Icons.Rounded.SettingsBackupRestore, Color(0xFF94A3B8)) },
-                        onClick = {
-                            coroutineScope.launch { drawerState.close() }
-                            showBackupRestoreDialog = true
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
-
-                    NavigationDrawerItem(
-                        label = { Text(if (isFa) "\u062f\u0631\u0628\u0627\u0631\u0647 KeepConnect" else "About KeepConnect", color = AppTheme.GrayLight, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
-                        selected = false,
-                        icon = { KpcDrawerIconBadge(Icons.Rounded.VerifiedUser, Color(0xFF2DD4BF)) },
-                        onClick = {
-                            coroutineScope.launch { drawerState.close() }
-                            showAboutKeepConnectDialog = true
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
-                    NavigationDrawerItem(
-                        label = { Text(if (isFa) "\u0627\u0628\u0632\u0627\u0631\u0647\u0627 (Tools)" else "Tools", color = AppTheme.GrayLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) },
-                        selected = isToolsMenuExpanded,
-                        icon = { KpcDrawerIconBadge(Icons.Rounded.Handyman, AppTheme.AccentTeal) },
-                        badge = {
-                            Icon(
-                                Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Expand Tools",
-                                tint = AppTheme.GrayMuted,
-                                modifier = Modifier.size(18.dp).rotate(toolsArrowDeg)
-                            )
-                        },
-                        onClick = { isToolsMenuExpanded = !isToolsMenuExpanded },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                        colors = NavigationDrawerItemDefaults.colors(selectedContainerColor = AppTheme.SurfaceHover)
-                    )
-                    AnimatedVisibility(
-                        visible = isToolsMenuExpanded,
-                        enter = expandVertically(tween(180)) + fadeIn(tween(150)),
-                        exit = shrinkVertically(tween(150)) + fadeOut(tween(120))
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            NavigationDrawerItem(
-                                label = { Text(if (isFa) "\u06a9\u0627\u0646\u0641\u06cc\u06af \u0631\u0627\u06cc\u06af\u0627\u0646 (KeepConfig)" else "Free Configs (KeepConfig)", color = AppTheme.GrayLight, fontSize = 12.5.sp) },
-                                selected = false,
-                                icon = { KpcDrawerIconBadge(Icons.Rounded.Bolt, AppTheme.AccentTeal) },
-                                onClick = {
+                    // Card 2: Expandable Pro Tools Deck
+                    Settings3DCard(accent = Color(0xFF10B981)) {
+                        DrawerSculptedRow(
+                            label = if (isFa) "\u0627\u0628\u0632\u0627\u0631\u0647\u0627 (Tools)" else "Tools",
+                            icon = Icons.Rounded.Handyman,
+                            colorStart = Color(0xFF10B981),
+                            colorEnd = Color(0xFF06B6D4),
+                            selected = isToolsMenuExpanded,
+                            trailing = {
+                                Icon(
+                                    Icons.Default.KeyboardArrowDown,
+                                    contentDescription = "Expand Tools",
+                                    tint = AppTheme.GrayMuted,
+                                    modifier = Modifier.size(18.dp).rotate(toolsArrowDeg)
+                                )
+                            }
+                        ) {
+                            isToolsMenuExpanded = !isToolsMenuExpanded
+                        }
+                        AnimatedVisibility(
+                            visible = isToolsMenuExpanded,
+                            enter = expandVertically(tween(180)) + fadeIn(tween(150)),
+                            exit = shrinkVertically(tween(150)) + fadeOut(tween(120))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                DrawerSculptedRow(
+                                    label = if (isFa) "\u06a9\u0627\u0646\u0641\u06cc\u06af \u0631\u0627\u06cc\u06af\u0627\u0646 (KeepConfig)" else "Free Configs (KeepConfig)",
+                                    icon = Icons.Rounded.Bolt,
+                                    colorStart = Color(0xFF14B8A6),
+                                    colorEnd = Color(0xFF0284C7)
+                                ) {
                                     coroutineScope.launch { drawerState.close() }
                                     showKeepConfigSheet = true
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text(if (isFa) "\u0647\u0633\u062a\u0647 \u0622\u0632\u0627\u062f (FreeCore)" else "FreeCore", color = AppTheme.GrayLight, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) },
-                                selected = false,
-                                icon = { KpcDrawerIconBadge(Icons.Rounded.Public, Color(0xFF4ADE80)) },
-                                onClick = {
+                                }
+                                DrawerSculptedRow(
+                                    label = if (isFa) "\u0647\u0633\u062a\u0647 \u0622\u0632\u0627\u062f (FreeCore)" else "FreeCore",
+                                    icon = Icons.Rounded.Public,
+                                    colorStart = Color(0xFF22C55E),
+                                    colorEnd = Color(0xFF059669)
+                                ) {
                                     coroutineScope.launch { drawerState.close() }
                                     showFreeConfigFinderDialog = true
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text(if (isFa) "Firefox VPN (\u0631\u0627\u06cc\u06af\u0627\u0646 \u0645\u0648\u0632\u06cc\u0644\u0627)" else "Firefox VPN (Mozilla)", color = AppTheme.GrayLight, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) },
-                                selected = false,
-                                icon = { KpcDrawerIconBadge(Icons.Rounded.VpnLock, Color(0xFFFF7139)) },
-                                onClick = {
+                                }
+                                DrawerSculptedRow(
+                                    label = if (isFa) "Firefox VPN (\u0631\u0627\u06cc\u06af\u0627\u0646 \u0645\u0648\u0632\u06cc\u0644\u0627)" else "Firefox VPN (Mozilla)",
+                                    colorStart = Color(0xFFFF7139),
+                                    colorEnd = Color(0xFF0060DF),
+                                    customLeading = { FirefoxOfficialLogo(modifier = Modifier.size(30.dp)) }
+                                ) {
                                     coroutineScope.launch { drawerState.close() }
                                     showFirefoxVpnDialog = true
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text(if (isFa) "Opera / Riseup / SSH" else "Opera / Riseup / SSH", color = AppTheme.GrayLight, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) },
-                                selected = false,
-                                icon = { KpcDrawerIconBadge(Icons.Rounded.Language, Color(0xFFFB7185)) },
-                                onClick = {
+                                }
+                                DrawerSculptedRow(
+                                    label = "Opera / Riseup / SSH",
+                                    icon = Icons.Rounded.Language,
+                                    colorStart = Color(0xFFF97316),
+                                    colorEnd = Color(0xFFEA580C)
+                                ) {
                                     coroutineScope.launch { drawerState.close() }
                                     extraServicesInitialTab = 0
                                     showExtraServicesHubDialog = true
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text(if (isFa) "\u0627\u0634\u062a\u0631\u0627\u06a9 \u0631\u0648\u06cc WiFi (Hotspot)" else "Share on WiFi (Hotspot)", color = AppTheme.GrayLight, fontSize = 12.5.sp) },
-                                selected = false,
-                                icon = { KpcDrawerIconBadge(Icons.Rounded.WifiTethering, Color(0xFF38BDF8)) },
-                                onClick = {
+                                }
+                                DrawerSculptedRow(
+                                    label = if (isFa) "\u0627\u0634\u062a\u0631\u0627\u06a9 \u0631\u0648\u06cc WiFi (Hotspot)" else "Share on WiFi (Hotspot)",
+                                    icon = Icons.Rounded.WifiTethering,
+                                    colorStart = Color(0xFF38BDF8),
+                                    colorEnd = Color(0xFF0284C7)
+                                ) {
                                     coroutineScope.launch { drawerState.close() }
                                     showWifiShareDialog = true
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text(if (isFa) "\u062a\u0631\u0645\u06cc\u0646\u0627\u0644" else "Terminal", color = AppTheme.GrayLight, fontSize = 12.5.sp) },
-                                selected = false,
-                                icon = { KpcDrawerIconBadge(Icons.Rounded.Terminal, if (AppTheme.isLight) Color(0xFF047857) else Color(0xFF4ADE80)) },
-                                onClick = {
+                                }
+                                DrawerSculptedRow(
+                                    label = if (isFa) "\u062a\u0631\u0645\u06cc\u0646\u0627\u0644" else "Terminal",
+                                    icon = Icons.Rounded.Terminal,
+                                    colorStart = Color(0xFF10B981),
+                                    colorEnd = Color(0xFF047857)
+                                ) {
                                     coroutineScope.launch { drawerState.close() }
                                     showTerminalDialog = true
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text(if (isFa) "\u0622\u0632\u0645\u0627\u06cc\u0634\u06af\u0627\u0647 \u0627\u0633\u06a9\u0646\u0631 (\u06f7 \u0627\u0628\u0632\u0627\u0631)" else "Pro Scanner Lab (7 Tools)", color = AppTheme.GrayLight, fontSize = 12.5.sp) },
-                                selected = false,
-                                icon = { KpcDrawerIconBadge(Icons.Rounded.Radar, AppTheme.AccentTeal) },
-                                onClick = {
+                                }
+                                DrawerSculptedRow(
+                                    label = if (isFa) "\u0622\u0632\u0645\u0627\u06cc\u0634\u06af\u0627\u0647 \u0627\u0633\u06a9\u0646\u0631 (\u06f7 \u0627\u0628\u0632\u0627\u0631)" else "Pro Scanner Lab (7 Tools)",
+                                    icon = Icons.Rounded.Radar,
+                                    colorStart = Color(0xFF06B6D4),
+                                    colorEnd = Color(0xFF6366F1)
+                                ) {
                                     coroutineScope.launch { drawerState.close() }
                                     showScannerSuiteDialog = true
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text(if (isFa) "\u0631\u0627\u0647\u200c\u0627\u0646\u062f\u0627\u0632 \u062e\u0648\u062f\u06a9\u0627\u0631 VPS" else "VPS Auto-Deployer (SSH)", color = AppTheme.GrayLight, fontSize = 12.5.sp) },
-                                selected = false,
-                                icon = { KpcDrawerIconBadge(Icons.Rounded.RocketLaunch, if (AppTheme.isLight) Color(0xFF0369A1) else Color(0xFF38BDF8)) },
-                                onClick = {
+                                }
+                                DrawerSculptedRow(
+                                    label = if (isFa) "\u0631\u0627\u0647\u200c\u0627\u0646\u062f\u0627\u0632 \u062e\u0648\u062f\u06a9\u0627\u0631 VPS" else "VPS Auto-Deployer (SSH)",
+                                    icon = Icons.Rounded.RocketLaunch,
+                                    colorStart = Color(0xFF0EA5E9),
+                                    colorEnd = Color(0xFF2563EB)
+                                ) {
                                     coroutineScope.launch { drawerState.close() }
                                     showVpsDeployDialog = true
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                            )
-                            NavigationDrawerItem(
-                                label = { Text(if (isFa) "\u0622\u067e\u062f\u06cc\u062a GeoIP \u0648 \u062a\u0631\u0627\u0641\u06cc\u06a9" else "GeoData & Traffic", color = AppTheme.GrayLight, fontSize = 12.5.sp) },
-                                selected = false,
-                                icon = { KpcDrawerIconBadge(Icons.Rounded.DataUsage, if (AppTheme.isLight) Color(0xFFB45309) else Color(0xFFFBBF24)) },
-                                onClick = {
+                                }
+                                DrawerSculptedRow(
+                                    label = if (isFa) "\u0622\u067e\u062f\u06cc\u062a GeoIP \u0648 \u062a\u0631\u0627\u0641\u06cc\u06a9" else "GeoData & Traffic",
+                                    icon = Icons.Rounded.DataUsage,
+                                    colorStart = Color(0xFFF59E0B),
+                                    colorEnd = Color(0xFFEA580C)
+                                ) {
                                     coroutineScope.launch { drawerState.close() }
                                     showGeoTrafficDialog = true
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                            )
+                                }
+                            }
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Card 3: System & Updates
+                    Settings3DCard(accent = Color(0xFFF59E0B)) {
+                        DrawerSectionTitle(
+                            text = if (isFa) "سیستم و پشتیبانی" else "SYSTEM & UPDATES",
+                            accent = Color(0xFFF59E0B)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DrawerSculptedRow(
+                                label = if (isFa) "\u0628\u0631\u0631\u0633\u06cc \u0628\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06cc" else "Check for Update",
+                                icon = Icons.Rounded.SystemUpdate,
+                                colorStart = Color(0xFF38BDF8),
+                                colorEnd = Color(0xFF0284C7)
+                            ) {
+                                coroutineScope.launch { drawerState.close() }
+                                showCheckUpdateDialog = true
+                            }
+                            DrawerSculptedRow(
+                                label = if (isFa) "\u067e\u0634\u062a\u06cc\u0628\u0627\u0646\u200c\u06af\u06cc\u0631\u06cc \u0648 \u0628\u0627\u0632\u06cc\u0627\u0628\u06cc" else "Backup and Restore",
+                                icon = Icons.Rounded.SettingsBackupRestore,
+                                colorStart = Color(0xFF64748B),
+                                colorEnd = Color(0xFF475569)
+                            ) {
+                                coroutineScope.launch { drawerState.close() }
+                                showBackupRestoreDialog = true
+                            }
+                            DrawerSculptedRow(
+                                label = if (isFa) "\u062f\u0631\u0628\u0627\u0631\u0647 KeepConnect" else "About KeepConnect",
+                                icon = Icons.Rounded.VerifiedUser,
+                                colorStart = Color(0xFF14B8A6),
+                                colorEnd = Color(0xFF059669)
+                            ) {
+                                coroutineScope.launch { drawerState.close() }
+                                showAboutKeepConnectDialog = true
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
             }
         }
@@ -2814,7 +2905,7 @@ fun MainVpnScreen() {
                 },
                 QuickSettingItem(
                   "${strings["theme_label"] ?: "Theme"} (${currentThemeMode.label})",
-                  if (isFa) "تغییر پوسته بین Light / Dark / Auto / KeepTheme" else "Cycle Light / Dark / Auto / KeepTheme",
+                  if (isFa) "تغییر پوسته بین روشن / تاریک / خودکار / اختصاصی" else "Cycle Light / Dark / Auto / Aurora",
                   "theme light dark auto keeptheme keep flower پوسته تم روشن تاریک",
                   badge = "UI"
                 ) {
@@ -3302,7 +3393,7 @@ fun MainVpnScreen() {
                                     ) {
                                         if (useTwoColumnLayout) {
                                             val rows = displayedServers.chunked(2)
-                                            itemsIndexed(rows, key = { _, row -> "${row[0].id}_${row.getOrNull(1)?.id.orEmpty()}" }) { _, rowItems ->
+                                            itemsIndexed(rows, key = { rIdx, row -> "${rIdx}_${row[0].id}_${row.getOrNull(1)?.id.orEmpty()}" }) { _, rowItems ->
                                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                                     StandardServerCardItem(server = rowItems[0], compactMode = true, modifier = Modifier.weight(1f))
                                                     if (rowItems.size > 1) StandardServerCardItem(server = rowItems[1], compactMode = true, modifier = Modifier.weight(1f))
@@ -3310,7 +3401,7 @@ fun MainVpnScreen() {
                                                 }
                                             }
                                         } else {
-                                            items(displayedServers, key = { it.id }) { server ->
+                                            itemsIndexed(displayedServers, key = { idx, server -> "${server.id}_$idx" }) { _, server ->
                                                 StandardServerCardItem(server = server, compactMode = false)
                                             }
                                         }
@@ -3494,91 +3585,96 @@ fun MainVpnScreen() {
         }
       }
     }
-    ModalBottomSheet(onDismissRequest = { if (isFetchingVipProto == null) showKeepConfigSheet = false }, containerColor = AppTheme.SurfaceDark) {
+    ModalBottomSheet(
+      onDismissRequest = { if (isFetchingVipProto == null) showKeepConfigSheet = false },
+      containerColor = kpcSculptedSheetContainerColor()
+    ) {
       Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier
+          .fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = 16.dp)
+          .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
       ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Column {
-            Text(
-              text = if (isFa) "دریافت کانفیگ رایگان (KeepConfig)" else "KeepConfig Free Servers",
-              color = AppTheme.GrayLight,
-              fontSize = 14.5.sp,
-              fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-              text = if (isFa) "اتصال سریع، رمزنگاری‌شده و بدون نیاز به تنظیمات" else "1-tap instant locked configs — zero setup",
-              color = AppTheme.GrayMuted,
-              fontSize = 11.sp
-            )
-          }
-          Surface(
-            color = if (AppTheme.isLight) Color(0xFFEAF2F1) else Color(0xFF0A2426),
-            shape = RoundedCornerShape(6.dp),
-            border = androidx.compose.foundation.BorderStroke(0.7.dp, AppTheme.AccentTeal)
-          ) {
-            Text(
-              text = "🔒 FREE",
-              color = AppTheme.AccentTeal,
-              fontSize = 9.5.sp,
-              fontWeight = FontWeight.ExtraBold,
-              fontFamily = FontFamily.Monospace,
-              modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-            )
-          }
-        }
-        Button(
-          enabled = isFetchingVipProto == null,
-          onClick = { fetchFromKeepConfigSheet("all", if (isFa) "همه" else "All") },
-          colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1B4D3E)),
-          shape = RoundedCornerShape(11.dp),
-          modifier = Modifier.fillMaxWidth().height(46.dp)
-        ) {
-          if (isFetchingVipProto == "all") {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(if (isFa) "در حال دریافت..." else "Fetching...", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-          } else {
-            Text(if (isFa) "⚡ دریافت سریع همه کانفیگ‌ها" else "⚡ Get All Free Configs", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-          }
-        }
-        Text(
-          text = if (isFa) "یا انتخاب بر اساس پروتکل:" else "Or choose by protocol:",
-          color = AppTheme.GrayMuted,
-          fontSize = 11.sp
+        KpcSculptedHeaderCard(
+          title = if (isFa) "دریافت کانفیگ رایگان (KeepConfig)" else "KeepConfig Free Servers",
+          subtitle = if (isFa) "اتصال سریع، رمزنگاری‌شده و بدون نیاز به تنظیمات" else "1-tap instant locked configs — zero setup",
+          icon = Icons.Rounded.Bolt,
+          colorStart = Color(0xFF14B8A6),
+          colorEnd = Color(0xFF0284C7),
+          badgeText = "FREE"
         )
-        com.example.vpnclient.core.VipConfigVault.VIP_PROTOCOLS.chunked(2).forEach { pair ->
-          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pair.forEach { spec ->
-              val isBusy = isFetchingVipProto == spec.key
-              Surface(
-                color = AppTheme.SurfaceCard,
-                shape = RoundedCornerShape(10.dp),
-                border = androidx.compose.foundation.BorderStroke(0.9.dp, AppTheme.BorderSubtle),
-                modifier = Modifier.weight(1f).height(44.dp).clickable(enabled = isFetchingVipProto == null) {
-                  fetchFromKeepConfigSheet(spec.key, spec.title)
-                }
-              ) {
-                Row(
-                  modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.SpaceBetween
+        Settings3DCard(accent = Color(0xFF10B981)) {
+          KpcSculptedPrimaryButton(
+            label = if (isFetchingVipProto == "all") {
+              if (isFa) "در حال دریافت..." else "Fetching..."
+            } else {
+              if (isFa) "دریافت سریع همه کانفیگ‌ها" else "Get All Free Configs"
+            },
+            icon = Icons.Rounded.Bolt,
+            colorStart = Color(0xFF10B981),
+            colorEnd = Color(0xFF0D9488),
+            enabled = isFetchingVipProto == null,
+            isLoading = isFetchingVipProto == "all",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { fetchFromKeepConfigSheet("all", if (isFa) "همه" else "All") }
+          )
+          Settings3DSubDivider()
+          Text(
+            text = if (isFa) "یا انتخاب بر اساس پروتکل:" else "Or choose by protocol:",
+            color = S3D.textMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold
+          )
+          com.example.vpnclient.core.VipConfigVault.VIP_PROTOCOLS.chunked(2).forEach { pair ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              pair.forEach { spec ->
+                val isBusy = isFetchingVipProto == spec.key
+                val tileShape = RoundedCornerShape(13.dp)
+                Box(
+                  modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(tileShape)
+                    .background(S3D.cardBaseDepth)
+                    .padding(bottom = 2.5.dp)
+                    .clickable(enabled = isFetchingVipProto == null) {
+                      fetchFromKeepConfigSheet(spec.key, spec.title)
+                    }
                 ) {
-                  Text(text = spec.title, color = AppTheme.GrayLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                  if (isBusy) {
-                    CircularProgressIndicator(modifier = Modifier.size(13.dp), color = AppTheme.AccentTeal, strokeWidth = 1.8.dp)
-                  } else {
-                    Text(text = spec.badge, color = AppTheme.AccentTeal, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace)
+                  Row(
+                    modifier = Modifier
+                      .fillMaxSize()
+                      .clip(tileShape)
+                      .background(Brush.verticalGradient(listOf(S3D.cardFaceTop, S3D.wellBg)))
+                      .border(
+                        width = 0.85.dp,
+                        brush = Brush.verticalGradient(listOf(S3D.cardSpecularTop, S3D.teal.copy(alpha = 0.25f), S3D.cardSpecularBottom)),
+                        shape = tileShape
+                      )
+                      .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                  ) {
+                    Text(text = spec.title, color = S3D.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    if (isBusy) {
+                      CircularProgressIndicator(modifier = Modifier.size(14.dp), color = S3D.teal, strokeWidth = 1.8.dp)
+                    } else {
+                      Box(
+                        modifier = Modifier
+                          .clip(RoundedCornerShape(6.dp))
+                          .background(S3D.teal.copy(alpha = 0.16f))
+                          .padding(horizontal = 6.dp, vertical = 2.dp)
+                      ) {
+                        Text(text = spec.badge, color = S3D.teal, fontSize = 9.2.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace)
+                      }
+                    }
                   }
                 }
               }
+              if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
             }
-            if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
           }
         }
       }
@@ -3612,15 +3708,24 @@ fun MainVpnScreen() {
     )
   }
   if (showAddProtocolSheet) {
-    ModalBottomSheet(onDismissRequest = { showAddProtocolSheet = false }, containerColor = AppTheme.SurfaceDark) {
-      Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-          text = if (isFa) "مرکز و عملیات کانفیگ‌ها" else "Config Hub & Actions",
-          color = AppTheme.GrayLight,
-          fontSize = 13.5.sp,
-          fontWeight = FontWeight.ExtraBold,
-          letterSpacing = 0.5.sp,
-          modifier = Modifier.padding(bottom = 4.dp, start = 2.dp)
+    ModalBottomSheet(
+      onDismissRequest = { showAddProtocolSheet = false },
+      containerColor = kpcSculptedSheetContainerColor()
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = 16.dp)
+          .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+      ) {
+        KpcSculptedHeaderCard(
+          title = if (isFa) "مرکز و عملیات کانفیگ‌ها" else "Config Hub & Actions",
+          subtitle = if (isFa) "افزودن، اسکن، ساخت سفارشی و مدیریت لیست" else "Import, scan, build custom & manage configs",
+          icon = Icons.Rounded.DashboardCustomize,
+          colorStart = Color(0xFF06B6D4),
+          colorEnd = Color(0xFF0D9488)
         )
         PlusMenuUniformCard(
           Icons.Rounded.Bolt, if (AppTheme.isLight) Color(0xFF1B4D3E) else Color(0xFF4ADE80),
@@ -3716,83 +3821,112 @@ fun MainVpnScreen() {
     }
   }
     if (showQrImportDialog) {
-        AlertDialog(
-            onDismissRequest = { showQrImportDialog = false }, containerColor = AppTheme.SurfaceCard,
-            title = { Text(strings["import_qr"] ?: "اسکن بارکد", color = AppTheme.GrayLight, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Card(modifier = Modifier.fillMaxWidth().clickable { showQrImportDialog = false; cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }, colors = CardDefaults.cardColors(containerColor = AppTheme.SurfaceDark), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2DD4BF))) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color(0xFF2DD4BF), modifier = Modifier.size(22.dp))
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(if (isFa) "اسکن با دوربین" else "Scan with Camera", color = AppTheme.GrayLight, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(if (isFa) "اسکن مستقیم بارکد کانفیگ با دوربین گوشی" else "Scan QR code directly using camera", color = AppTheme.GrayMuted, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                    Card(modifier = Modifier.fillMaxWidth().clickable { showQrImportDialog = false; qrGalleryPicker.launch("image/*") }, colors = CardDefaults.cardColors(containerColor = AppTheme.SurfaceDark), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF14B8A6))) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Image, contentDescription = null, tint = Color(0xFF14B8A6), modifier = Modifier.size(22.dp))
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(if (isFa) "انتخاب تصویر بارکد از گالری" else "Pick QR Image from Gallery", color = AppTheme.GrayLight, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(if (isFa) "خواندن بارکد از اسکرین‌شات یا عکس ذخیره‌شده" else "Decode QR code from saved screenshot/photo", color = AppTheme.GrayMuted, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { showQrImportDialog = false }) { Text(strings["cancel"] ?: "انصراف", color = AppTheme.GrayMuted) } }
-        )
+        KpcSculptedPopupDialog(
+            onDismiss = { showQrImportDialog = false },
+            accent = Color(0xFF06B6D4),
+            title = strings["import_qr"] ?: (if (isFa) "اسکن بارکد" else "Scan QR Code"),
+            subtitle = if (isFa) "انتخاب منبع خواندن بارکد کانفیگ" else "Choose how to read your config QR",
+            icon = Icons.Rounded.QrCodeScanner,
+            colorStart = Color(0xFF06B6D4),
+            colorEnd = Color(0xFF0D9488)
+        ) {
+            KpcSculptedActionRow(
+                icon = Icons.Default.PhotoCamera,
+                colorStart = Color(0xFF06B6D4),
+                colorEnd = Color(0xFF0284C7),
+                title = if (isFa) "اسکن با دوربین" else "Scan with Camera",
+                subtitle = if (isFa) "اسکن مستقیم بارکد کانفیگ با دوربین گوشی" else "Scan QR code directly using camera"
+            ) {
+                showQrImportDialog = false
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
+            KpcSculptedActionRow(
+                icon = Icons.Default.Image,
+                colorStart = Color(0xFF14B8A6),
+                colorEnd = Color(0xFF059669),
+                title = if (isFa) "انتخاب تصویر بارکد از گالری" else "Pick QR Image from Gallery",
+                subtitle = if (isFa) "خواندن بارکد از اسکرین‌شات یا عکس ذخیره‌شده" else "Decode QR code from saved screenshot/photo"
+            ) {
+                showQrImportDialog = false
+                qrGalleryPicker.launch("image/*")
+            }
+            KpcSculptedSecondaryButton(
+                label = strings["cancel"] ?: (if (isFa) "انصراف" else "Cancel"),
+                accent = S3D.textMuted,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { showQrImportDialog = false }
+            )
+        }
     }
 
     serverForQrShare?.let { qrServer ->
         if (qrServer.isVipLocked) { serverForQrShare = null; return@let }
         val qrBitmap = remember(qrServer.rawConfig) { QrCodeHelper.generateQrBitmap(qrServer.rawConfig, 680) }
         Dialog(onDismissRequest = { serverForQrShare = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), color = AppTheme.SurfaceCard, border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF024F4D))) {
-                Column(modifier = Modifier.fillMaxSize().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(qrServer.name.ifBlank { qrServer.address }, color = AppTheme.GrayLight, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${qrServer.protocol.uppercase()} • ${qrServer.address}:${qrServer.port}", color = AppTheme.GrayMuted, fontSize = 11.sp)
-                        }
-                        IconButton(onClick = { serverForQrShare = null }) { Icon(Icons.Default.Close, contentDescription = null, tint = AppTheme.GrayMuted) }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Surface(color = Color.White, shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF024F4D)), modifier = Modifier.size(230.dp)) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(10.dp)) {
-                            if (qrBitmap != null) Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR", modifier = Modifier.fillMaxSize())
-                            else Text(if (isFa) "خطای بارکد" else "QR Error", color = Color.Black, fontSize = 12.sp)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Surface(color = AppTheme.SurfaceDark, shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.BorderSubtle), modifier = Modifier.fillMaxWidth()) {
-                        Text(qrServer.rawConfig, color = Color(0xFF2DD4BF), fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(10.dp))
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        KpcActionFeedbackButton(
-                            label = strings["copy_link"] ?: "کپی لینک",
-                            confirmedLabel = if (isFa) "\u06a9\u067e\u06cc \u0634\u062f" else "Copied",
-                            icon = Icons.Rounded.ContentCopy,
-                            autoFlash = true,
-                            containerColor = AppTheme.SurfaceHover,
-                            contentColor = AppTheme.GrayLight,
-                            borderColor = AppTheme.BorderSubtle,
-                            compact = false,
-                            modifier = Modifier.weight(1f).height(40.dp)
+            KpcSculptedBackdrop {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    KpcSculptedHeaderCard(
+                        title = qrServer.name.ifBlank { qrServer.address },
+                        subtitle = "${qrServer.protocol.uppercase()} • ${qrServer.address}:${qrServer.port}",
+                        icon = Icons.Rounded.QrCodeScanner,
+                        colorStart = Color(0xFF06B6D4),
+                        colorEnd = Color(0xFF0D9488),
+                        onDismiss = { serverForQrShare = null }
+                    )
+                    Settings3DCard(accent = Color(0xFF14B8A6)) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
                         ) {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("Config Link", qrServer.rawConfig))
-                            KpcToast.makeText(context, strings["toast_copied"], Toast.LENGTH_SHORT).show()
+                            Surface(
+                                color = Color.White,
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF0D9488)),
+                                modifier = Modifier.size(240.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                                    if (qrBitmap != null) Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR", modifier = Modifier.fillMaxSize())
+                                    else Text(if (isFa) "خطای بارکد" else "QR Error", color = Color.Black, fontSize = 12.sp)
+                                }
+                            }
                         }
-                        Button(onClick = { QrCodeHelper.shareConfigLink(context, qrServer.name.ifBlank { qrServer.address }, qrServer.rawConfig) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF024F4D)), shape = RoundedCornerShape(8.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isFa) "اشتراک‌گذاری" else "Share Link", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        KpcSculptedWell(accent = S3D.teal) {
+                            Text(
+                                qrServer.rawConfig,
+                                color = S3D.teal,
+                                fontSize = 10.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            KpcSculptedSecondaryButton(
+                                label = strings["copy_link"] ?: (if (isFa) "کپی لینک" else "Copy Link"),
+                                icon = Icons.Rounded.ContentCopy,
+                                accent = S3D.textPrimary,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("Config Link", qrServer.rawConfig))
+                                    KpcToast.makeText(context, strings["toast_copied"], Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                            KpcSculptedPrimaryButton(
+                                label = if (isFa) "اشتراک‌گذاری" else "Share Link",
+                                icon = Icons.Default.Share,
+                                colorStart = Color(0xFF06B6D4),
+                                colorEnd = Color(0xFF0D9488),
+                                modifier = Modifier.weight(1f),
+                                onClick = { QrCodeHelper.shareConfigLink(context, qrServer.name.ifBlank { qrServer.address }, qrServer.rawConfig) }
+                            )
                         }
                     }
                 }
@@ -3801,24 +3935,47 @@ fun MainVpnScreen() {
     }
 
     if (showManualInputDialog) {
-        AlertDialog(
-            onDismissRequest = { showManualInputDialog = false }, containerColor = AppTheme.SurfaceCard,
-            title = { Text(strings["manual_dialog_title"] ?: "افزودن از JSON کامل / لینک", color = AppTheme.GrayLight, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-            text = {
-                OutlinedTextField(
-                    value = manualConfigText, onValueChange = { manualConfigText = it },
-                    label = { Text(strings["manual_input_hint"] ?: "کانفیگ کامل JSON یا لینک کانفیگ را وارد کنید", color = AppTheme.GrayMuted, fontSize = 11.sp) },
-                    maxLines = 10, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 260.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = AppTheme.GrayLight, unfocusedTextColor = AppTheme.GrayLight, focusedBorderColor = Color(0xFF024F4D), unfocusedBorderColor = AppTheme.BorderSubtle)
+        KpcSculptedPopupDialog(
+            onDismiss = { showManualInputDialog = false },
+            accent = Color(0xFF8B5CF6),
+            title = strings["manual_dialog_title"] ?: (if (isFa) "افزودن از JSON کامل / لینک" else "Import from JSON / Link"),
+            subtitle = if (isFa) "جای‌گذاری کانفیگ JSON یا لینک خام" else "Paste full Xray/Sing-box JSON or raw URI",
+            icon = Icons.Rounded.DataObject,
+            colorStart = Color(0xFF8B5CF6),
+            colorEnd = Color(0xFF6366F1)
+        ) {
+            OutlinedTextField(
+                value = manualConfigText,
+                onValueChange = { manualConfigText = it },
+                label = { Text(strings["manual_input_hint"] ?: "کانفیگ کامل JSON یا لینک کانفیگ را وارد کنید", fontSize = 11.sp) },
+                maxLines = 10,
+                shape = RoundedCornerShape(13.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 260.dp),
+                colors = kpcSculptedTextFieldColors(Color(0xFF8B5CF6))
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KpcSculptedSecondaryButton(
+                    label = strings["cancel"] ?: (if (isFa) "انصراف" else "Cancel"),
+                    accent = S3D.textMuted,
+                    modifier = Modifier.weight(1f),
+                    onClick = { showManualInputDialog = false }
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (manualConfigText.isNotBlank()) { importSingleConfig(manualConfigText.trim()); manualConfigText = ""; showManualInputDialog = false }
-                }) { Text(strings["submit_add"] ?: "ثبت و افزودن", color = Color(0xFF2DD4BF), fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { showManualInputDialog = false }) { Text(strings["cancel"] ?: "انصراف", color = AppTheme.GrayMuted) } }
-        )
+                KpcSculptedPrimaryButton(
+                    label = strings["submit_add"] ?: (if (isFa) "ثبت و افزودن" else "Import"),
+                    icon = Icons.Rounded.Check,
+                    colorStart = Color(0xFF8B5CF6),
+                    colorEnd = Color(0xFF6366F1),
+                    modifier = Modifier.weight(1.25f),
+                    onClick = {
+                        if (manualConfigText.isNotBlank()) {
+                            importSingleConfig(manualConfigText.trim())
+                            manualConfigText = ""
+                            showManualInputDialog = false
+                        }
+                    }
+                )
+            }
+        }
     }
 
     if (showCheckUpdateDialog) {
@@ -3962,8 +4119,25 @@ fun MainVpnScreen() {
             initialTab = extraServicesInitialTab,
             onImportNode = { newNode, connectNow ->
                 kpcServerFilterMode = 0
-                val existingIdx = servers.indexOfFirst { it.rawConfig == newNode.rawConfig }
-                val targetNode = if (existingIdx >= 0) servers[existingIdx] else newNode.also { servers.add(it) }
+                val existingIdx = servers.indexOfFirst {
+                    it.id == newNode.id ||
+                        it.rawConfig == newNode.rawConfig ||
+                        (it.protocol.equals("FIREFOXVPN", true) &&
+                            newNode.protocol.equals("FIREFOXVPN", true) &&
+                            it.address.equals(newNode.address, true) &&
+                            it.port == newNode.port)
+                }
+                val targetNode = if (existingIdx >= 0) {
+                    val merged = newNode.copy(id = servers[existingIdx].id)
+                    servers[existingIdx] = merged
+                    merged
+                } else {
+                    val uniqueNode = if (servers.any { it.id == newNode.id }) {
+                        newNode.copy(id = "${newNode.id}_${java.util.UUID.randomUUID().toString().take(6)}")
+                    } else newNode
+                    servers.add(uniqueNode)
+                    uniqueNode
+                }
                 selectedServerId = targetNode.id
                 LocalSettings.setString(context, LocalSettings.KEY_SELECTED_SERVER_ID, targetNode.id)
                 com.example.vpnclient.core.KpcShortcutHelper.rememberServerType(context, targetNode)
@@ -3971,7 +4145,10 @@ fun MainVpnScreen() {
                 if (connectNow) {
                     val prep = VpnService.prepare(context)
                     if (prep != null) vpnPermissionLauncher.launch(prep)
-                    else TunnelVpnService.start(context, targetNode.rawConfig, bypassDomestic)
+                    else {
+                        isConnected = true
+                        TunnelVpnService.start(context, targetNode.rawConfig, bypassDomestic)
+                    }
                 }
             },
             onDismiss = { showExtraServicesHubDialog = false }
@@ -3996,8 +4173,25 @@ fun MainVpnScreen() {
             },
             onImportNode = { newNode, connectNow ->
                 kpcServerFilterMode = 0
-                val existingIdx = servers.indexOfFirst { it.rawConfig == newNode.rawConfig }
-                val targetNode = if (existingIdx >= 0) servers[existingIdx] else newNode.also { servers.add(it) }
+                val existingIdx = servers.indexOfFirst {
+                    it.id == newNode.id ||
+                        it.rawConfig == newNode.rawConfig ||
+                        (it.protocol.equals("FIREFOXVPN", true) &&
+                            newNode.protocol.equals("FIREFOXVPN", true) &&
+                            it.address.equals(newNode.address, true) &&
+                            it.port == newNode.port)
+                }
+                val targetNode = if (existingIdx >= 0) {
+                    val merged = newNode.copy(id = servers[existingIdx].id)
+                    servers[existingIdx] = merged
+                    merged
+                } else {
+                    val uniqueNode = if (servers.any { it.id == newNode.id }) {
+                        newNode.copy(id = "${newNode.id}_${java.util.UUID.randomUUID().toString().take(6)}")
+                    } else newNode
+                    servers.add(uniqueNode)
+                    uniqueNode
+                }
                 selectedServerId = targetNode.id
                 LocalSettings.setString(context, LocalSettings.KEY_SELECTED_SERVER_ID, targetNode.id)
                 com.example.vpnclient.core.KpcShortcutHelper.rememberServerType(context, targetNode)
@@ -4005,7 +4199,10 @@ fun MainVpnScreen() {
                 if (connectNow) {
                     val prep = VpnService.prepare(context)
                     if (prep != null) vpnPermissionLauncher.launch(prep)
-                    else TunnelVpnService.start(context, targetNode.rawConfig, bypassDomestic)
+                    else {
+                        isConnected = true
+                        TunnelVpnService.start(context, targetNode.rawConfig, bypassDomestic)
+                    }
                 }
             },
             onDismiss = { showFirefoxVpnDialog = false }
@@ -4015,8 +4212,25 @@ fun MainVpnScreen() {
         FreeConfigFinderDialog(
             onImportNode = { newNode, connectNow ->
                 kpcServerFilterMode = 0
-                val existingIdx = servers.indexOfFirst { it.rawConfig == newNode.rawConfig }
-                val targetNode = if (existingIdx >= 0) servers[existingIdx] else newNode.also { servers.add(it) }
+                val existingIdx = servers.indexOfFirst {
+                    it.id == newNode.id ||
+                        it.rawConfig == newNode.rawConfig ||
+                        (it.protocol.equals("FIREFOXVPN", true) &&
+                            newNode.protocol.equals("FIREFOXVPN", true) &&
+                            it.address.equals(newNode.address, true) &&
+                            it.port == newNode.port)
+                }
+                val targetNode = if (existingIdx >= 0) {
+                    val merged = newNode.copy(id = servers[existingIdx].id)
+                    servers[existingIdx] = merged
+                    merged
+                } else {
+                    val uniqueNode = if (servers.any { it.id == newNode.id }) {
+                        newNode.copy(id = "${newNode.id}_${java.util.UUID.randomUUID().toString().take(6)}")
+                    } else newNode
+                    servers.add(uniqueNode)
+                    uniqueNode
+                }
                 selectedServerId = targetNode.id
                 LocalSettings.setString(context, LocalSettings.KEY_SELECTED_SERVER_ID, targetNode.id)
                 com.example.vpnclient.core.KpcShortcutHelper.rememberServerType(context, targetNode)
@@ -4024,7 +4238,10 @@ fun MainVpnScreen() {
                 if (connectNow) {
                     val prep = VpnService.prepare(context)
                     if (prep != null) vpnPermissionLauncher.launch(prep)
-                    else TunnelVpnService.start(context, targetNode.rawConfig, bypassDomestic)
+                    else {
+                        isConnected = true
+                        TunnelVpnService.start(context, targetNode.rawConfig, bypassDomestic)
+                    }
                 }
             },
             onDismiss = { showFreeConfigFinderDialog = false }
@@ -4201,144 +4418,99 @@ fun KpcAboutProDialog(onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(0.dp),
-            color = AppTheme.SurfaceCard,
-            border = androidx.compose.foundation.BorderStroke(1.1.dp, AppTheme.BorderSubtle)
-        ) {
+        KpcSculptedBackdrop {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = if (isFa) "درباره KeepConnect" else "About KeepConnect",
-                            color = AppTheme.GrayLight,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 16.sp
-                        )
-                        Text(
-                            text = if (isFa) "نسخه برنامه و منابع" else "Version & Resources",
-                            color = AppTheme.GrayMuted,
-                            fontSize = 11.sp
-                        )
-                    }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = AppTheme.GrayMuted)
-                    }
-                }
-                HorizontalDivider(color = AppTheme.BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
+                KpcSculptedHeaderCard(
+                    title = if (isFa) "درباره KeepConnect" else "About KeepConnect",
+                    subtitle = if (isFa) "نسخه برنامه و منابع رسمی" else "Version & Official Resources",
+                    icon = Icons.Rounded.VerifiedUser,
+                    colorStart = Color(0xFF14B8A6),
+                    colorEnd = Color(0xFF059669),
+                    onDismiss = onDismiss
+                )
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(AppTheme.SurfaceDark)
-                            .border(0.8.dp, AppTheme.BorderSubtle, RoundedCornerShape(10.dp))
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Settings3DCard(accent = Color(0xFF06B6D4)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = if (isFa) "نام و نسخه برنامه" else "App Name & Build", color = AppTheme.GrayMuted, fontSize = 11.5.sp)
-                            Text(
-                                text = "KeepConnect ${com.example.vpnclient.core.CoreUpdaterManager.getAppVersionName(context)} Pro",
-                                color = Color(0xFF2DD4BF),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
-                            )
+                            Column {
+                                Text(
+                                    text = if (isFa) "نام و نسخه برنامه" else "App Name & Build",
+                                    color = S3D.textMuted,
+                                    fontSize = 10.5.sp
+                                )
+                                Text(
+                                    text = "KeepConnect Pro",
+                                    color = S3D.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(S3D.cyan.copy(alpha = 0.16f))
+                                    .border(0.85.dp, S3D.cyan.copy(alpha = 0.5f), RoundedCornerShape(9.dp))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = com.example.vpnclient.core.CoreUpdaterManager.getAppVersionName(context),
+                                    color = S3D.cyan,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
                         }
                     }
+
                     val aboutItems = listOf(
-                        Triple("feedback", if (isFa) "ارسال بازخورد (Feedback)" else "Feedback", BuildConfig.KPC_SUPPORT_URL) to (Icons.Default.Feedback to Color(0xFF2DD4BF)),
-                        Triple("source", if (isFa) "سورس کد (Source Code)" else "Source Code", "https://github.com/KeepC-Pro/KeepConnect-Pro") to (Icons.Default.Code to Color(0xFF14B8A6)),
-                        Triple("privacy", if (isFa) "حریم خصوصی (Privacy Policy)" else "Privacy Policy", if (isFa) "بدون لاگ • ذخیره‌سازی محلی • VpnService" else "Zero-Logs • Local Storage • VpnService") to (Icons.Default.PrivacyTip to Color(0xFF34D399)),
-                        Triple("github", if (isFa) "گیت‌هاب (GitHub)" else "GitHub", "https://github.com/KeepC-Pro/KeepConnect-Pro") to (Icons.Default.Hub to Color(0xFF2DD4BF))
+                        Triple("feedback", if (isFa) "ارسال بازخورد (Feedback)" else "Feedback", BuildConfig.KPC_SUPPORT_URL) to Triple(Icons.Default.Feedback, Color(0xFF06B6D4), Color(0xFF0284C7)),
+                        Triple("source", if (isFa) "سورس کد (Source Code)" else "Source Code", "https://github.com/KeepC-Pro/KeepConnect-Pro") to Triple(Icons.Default.Code, Color(0xFF14B8A6), Color(0xFF0F766E)),
+                        Triple("privacy", if (isFa) "حریم خصوصی (Privacy Policy)" else "Privacy Policy", if (isFa) "بدون لاگ • ذخیره‌سازی محلی • VpnService" else "Zero-Logs • Local Storage • VpnService") to Triple(Icons.Default.PrivacyTip, Color(0xFF10B981), Color(0xFF059669)),
+                        Triple("github", if (isFa) "گیت‌هاب (GitHub)" else "GitHub", "https://github.com/KeepC-Pro/KeepConnect-Pro") to Triple(Icons.Default.Hub, Color(0xFF6366F1), Color(0xFF4F46E5))
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         aboutItems.forEach { (meta, iconInfo) ->
                             val (itemKey, title, subtitle) = meta
-                            val (iconVec, accent) = iconInfo
-                            Surface(
-                                color = AppTheme.SurfaceDark,
-                                shape = RoundedCornerShape(10.dp),
-                                border = androidx.compose.foundation.BorderStroke(0.8.dp, AppTheme.BorderSubtle),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (itemKey == "privacy") {
-                                            showPrivacyDialog = true
-                                        } else {
-                                            openExternalUrl(subtitle)
-                                        }
-                                    }
+                            val (iconVec, cStart, cEnd) = iconInfo
+                            KpcSculptedActionRow(
+                                icon = iconVec,
+                                colorStart = cStart,
+                                colorEnd = cEnd,
+                                title = title,
+                                subtitle = subtitle,
+                                isMonoSubtitle = itemKey != "privacy"
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(RoundedCornerShape(7.dp))
-                                                .background(Color(0x44024F4D))
-                                                .border(0.7.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(7.dp))
-                                        ) {
-                                            Icon(imageVector = iconVec, contentDescription = title, tint = accent, modifier = Modifier.size(15.dp))
-                                        }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(text = title, color = AppTheme.GrayLight, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                                            Text(
-                                                text = subtitle,
-                                                color = AppTheme.GrayMuted,
-                                                fontSize = 10.sp,
-                                                fontFamily = if (itemKey == "privacy") FontFamily.Default else FontFamily.Monospace,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                    Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null, tint = AppTheme.GrayMuted, modifier = Modifier.size(17.dp))
+                                if (itemKey == "privacy") {
+                                    showPrivacyDialog = true
+                                } else {
+                                    openExternalUrl(subtitle)
                                 }
                             }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(14.dp))
-                Button(
-                    onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF024F4D)),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (isFa) "بستن" else "Close", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
+                KpcSculptedPrimaryButton(
+                    label = if (isFa) "بستن" else "Close",
+                    icon = Icons.Rounded.Check,
+                    colorStart = Color(0xFF14B8A6),
+                    colorEnd = Color(0xFF059669),
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onDismiss
+                )
             }
         }
     }
@@ -4385,33 +4557,37 @@ fun KpcAboutProDialog(onDismiss: () -> Unit) {
             When you connect to servers or subscriptions you added, network traffic is handled by that server operator under their own policies. Users are responsible for the servers they choose to use.
             """.trimIndent()
         }
-        AlertDialog(
-            onDismissRequest = { showPrivacyDialog = false },
-            containerColor = AppTheme.SurfaceCard,
-            title = {
-                Text(
-                    text = if (isFa) "حریم خصوصی (Privacy Policy)" else "Privacy Policy",
-                    color = Color(0xFF2DD4BF),
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 14.5.sp
-                )
-            },
-            text = {
-                Column(modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+        KpcSculptedPopupDialog(
+            onDismiss = { showPrivacyDialog = false },
+            accent = Color(0xFF10B981),
+            title = if (isFa) "حریم خصوصی (Privacy Policy)" else "Privacy Policy",
+            subtitle = if (isFa) "بدون لاگ • کاملاً محلی" else "Zero-Logs • Local-Only",
+            icon = Icons.Default.PrivacyTip,
+            colorStart = Color(0xFF10B981),
+            colorEnd = Color(0xFF059669)
+        ) {
+            KpcSculptedWell(
+                accent = Color(0xFF10B981),
+                modifier = Modifier.heightIn(max = 360.dp)
+            ) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         text = policyText,
-                        color = AppTheme.GrayLight,
+                        color = S3D.textPrimary,
                         fontSize = 11.5.sp,
-                        lineHeight = 17.sp
+                        lineHeight = 17.5.sp
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text(if (isFa) "متوجه شدم" else "Close", color = Color(0xFF2DD4BF), fontWeight = FontWeight.Bold)
-                }
             }
-        )
+            KpcSculptedPrimaryButton(
+                label = if (isFa) "متوجه شدم" else "Got It",
+                icon = Icons.Rounded.Check,
+                colorStart = Color(0xFF10B981),
+                colorEnd = Color(0xFF059669),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { showPrivacyDialog = false }
+            )
+        }
     }
 }
 
@@ -4620,7 +4796,7 @@ fun FirstLaunchThemePickerOverlay(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                  text = "KeepTheme",
+                  text = if (isFa) "پوسته گل حیات" else "Sacred Aurora",
                   color = KeepThemePalette.SacredGoldSoft,
                   fontSize = 14.sp,
                   fontWeight = FontWeight.Black
@@ -4631,7 +4807,7 @@ fun FirstLaunchThemePickerOverlay(
                   border = androidx.compose.foundation.BorderStroke(0.7.dp, KeepThemePalette.SacredGold)
                 ) {
                   Text(
-                    text = "3D SPECIAL",
+                    text = if (isFa) "اختصاصی" else "PRO",
                     color = KeepThemePalette.SacredGold,
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Black,
@@ -4641,7 +4817,7 @@ fun FirstLaunchThemePickerOverlay(
                 }
               }
               Text(
-                text = if (isFa) "تم اختصاصی سه‌بعدی با هندسه گل حیات (Flower of Life)" else "Custom 3D Sacred Flower of Life Aurora Theme",
+                text = if (isFa) "تم اختصاصی با هندسه زنده گل حیات (Flower of Life)" else "Signature Sacred Flower of Life Aurora Theme",
                 color = KeepThemePalette.LavenderMuted,
                 fontSize = 9.8.sp
               )
@@ -5556,69 +5732,20 @@ fun PlusMenuUniformCard(
   subtitle: String,
   onClick: () -> Unit
 ) {
-  Surface(
-    color = AppTheme.SurfaceCard,
-    shape = RoundedCornerShape(12.dp),
-    border = androidx.compose.foundation.BorderStroke(0.9.dp, AppTheme.BorderSubtle),
-    modifier = Modifier
-      .fillMaxWidth()
-      .height(58.dp)
-      .clickable { onClick() }
-  ) {
-    Row(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(horizontal = 12.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-      Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-          .size(38.dp)
-          .clip(RoundedCornerShape(10.dp))
-          .background(accentColor.copy(alpha = if (AppTheme.isLight) 0.12f else 0.15f))
-          .border(
-            width = 0.8.dp,
-            color = accentColor.copy(alpha = 0.38f),
-            shape = RoundedCornerShape(10.dp)
-          )
-      ) {
-        Icon(
-          imageVector = icon,
-          contentDescription = title,
-          tint = accentColor,
-          modifier = Modifier.size(20.dp)
-        )
-      }
-      Column(
-        modifier = Modifier.weight(1f),
-        verticalArrangement = Arrangement.Center
-      ) {
-        Text(
-          text = title,
-          color = AppTheme.GrayLight,
-          fontSize = 13.sp,
-          fontWeight = FontWeight.Bold,
-          maxLines = 1
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-          text = subtitle,
-          color = AppTheme.GrayMuted,
-          fontSize = 10.5.sp,
-          fontWeight = FontWeight.Medium,
-          maxLines = 1
-        )
-      }
-      Icon(
-        imageVector = Icons.Rounded.ChevronRight,
-        contentDescription = null,
-        tint = AppTheme.GrayMuted,
-        modifier = Modifier.size(18.dp)
-      )
-    }
-  }
+  val endColor = Color(
+    red = (accentColor.red * 0.72f).coerceIn(0f, 1f),
+    green = (accentColor.green * 0.72f).coerceIn(0f, 1f),
+    blue = (accentColor.blue * 0.85f).coerceIn(0f, 1f),
+    alpha = 1f
+  )
+  KpcSculptedActionRow(
+    icon = icon,
+    colorStart = accentColor,
+    colorEnd = endColor,
+    title = title,
+    subtitle = subtitle,
+    onClick = onClick
+  )
 }
 // === KPC_SERVERS_STATUS_HEADER_START ===
 @Composable

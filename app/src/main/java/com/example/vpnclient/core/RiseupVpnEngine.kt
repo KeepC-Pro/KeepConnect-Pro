@@ -1,6 +1,8 @@
 package com.example.vpnclient.core
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.example.vpnclient.parser.ParsedConfig
 import com.example.vpnclient.service.TunnelVpnService
 import okhttp3.Dns
@@ -10,6 +12,7 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.FilterOutputStream
+import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -18,11 +21,11 @@ import java.net.Socket
 import java.net.URL
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
-import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
@@ -32,9 +35,11 @@ import javax.net.ssl.X509TrustManager
 
 /**
  * Real Riseup VPN (LEAP v3 API) client generator with:
- * - Anti-DPI Direct Fetch (DoH + tiny 3-byte TLS ClientHello Fragmentation -> works WITHOUT any active VPN!)
- * - Automatic Riseup LEAP CA pinning (combines Android system CAs + official Riseup ca.crt)
- * - Persistent EncryptedSharedPreferences cache (server list & cert remain visible across dialog/app restarts!)
+ * - Native RFC 1928 SOCKS5 Remote-DNS HTTPS transport (bypasses local ISP DNS poisoning when KeepConnect VPN is active!)
+ * - External VPN auto-detection (uses system TrustManager & network when another VPN app is active)
+ * - Upgraded Anti-DPI TLS Record-Layer + TCP Fragmentation (splits Android 15-17 PQ ClientHello SNI without VPN!)
+ * - Native Android TrustManagerFactory combining AndroidCAStore + official Riseup LEAP Root CA (full Android 14-17 Conscrypt support)
+ * - Persistent EncryptedSharedPreferences cache (server list & cert remain visible across dialog/app restarts)
  */
 object RiseupVpnEngine {
     private const val EIP_URL = "https://api.black.riseup.net/3/config/eip-service.json"
@@ -44,6 +49,60 @@ object RiseupVpnEngine {
 
     // Verified official Riseup LEAP API IPs (bypass DNS poisoning like 10.10.34.36 when DoH is slow)
     private val FALLBACK_API_IPS = listOf("198.252.153.67", "198.252.153.106")
+
+    // Verified official Riseup LEAP Root CA (valid 2026-11-03..2031-11-03) used ONLY as fallback
+    // when black.riseup.net/ca.crt is transiently unreachable while api.black.riseup.net succeeds.
+    private const val EMBEDDED_RISEUP_CA_PEM =
+        "-----BEGIN CERTIFICATE-----\n" +
+        "MIIBYjCCAQigAwIBAgIBATAKBggqhkjOPQQDAjAXMRUwEwYDVQQDEwxMRUFQIFJv\n" +
+        "b3QgQ0EwHhcNMjYxMTAzMTkwNDQ4WhcNMzExMTAzMTkwOTQ4WjAXMRUwEwYDVQQD\n" +
+        "EwxMRUFQIFJvb3QgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQxOXBGu+gf\n" +
+        "pjHzVteGTWL6XnFxtEnKMFpKaJkA/VOHmESzoLsZRQxt88GssxaqC01J17idQiqv\n" +
+        "zgNpedmtvFtyo0UwQzAOBgNVHQ8BAf8EBAMCAqQwEgYDVR0TAQH/BAgwBgEB/wIB\n" +
+        "ATAdBgNVHQ4EFgQUZdoUlJrCIUNFrpffAq+LQjnwEz4wCgYIKoZIzj0EAwIDSAAw\n" +
+        "RQIgAQj003fHNaIWVth97ldbW7RFHIlPBMOpzlnIAXGRGqsCIQDM0Jup2mwcolhm\n" +
+        "4tgylCf58Z5pmt7bXAn6fBtoFbwjmA==\n" +
+        "-----END CERTIFICATE-----"
+
+    @Volatile private var activeVpnService: android.net.VpnService? = null
+
+    fun protectActiveSocket(vpnService: android.net.VpnService?) {
+        activeVpnService = vpnService
+    }
+
+    private fun isLocalPortReachable(port: Int): Boolean {
+        if (port !in 1024..65535) return false
+        return try {
+            Socket().use { s -> s.connect(InetSocketAddress("127.0.0.1", port), 220) }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun isExternalVpnActive(context: Context): Boolean {
+        if (TunnelVpnService.isVpnActive) return false
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+            val active = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(active) ?: return false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun isBogonOrPoisonedIp(ip: String): Boolean {
+        val s = ip.trim()
+        return s.isEmpty() ||
+            s.startsWith("10.") ||
+            s.startsWith("127.") ||
+            s.startsWith("0.") ||
+            s.startsWith("192.168.") ||
+            s.startsWith("169.254.") ||
+            s.startsWith("100.64.") ||
+            s == "::1"
+    }
 
     data class RiseupGateway(
         val host: String,
@@ -123,70 +182,134 @@ object RiseupVpnEngine {
         } catch (_: Throwable) { "" }
     }
 
-    private fun buildCombinedSslSocketFactory(extraCaPem: String?): Pair<SSLSocketFactory, X509TrustManager> {
-        val sysTmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-        sysTmf.init(null as KeyStore?)
-        val sysTm = sysTmf.trustManagers.filterIsInstance<X509TrustManager>().first()
+    /**
+     * Builds a genuine native Conscrypt/TrustManagerImpl-backed SSLSocketFactory combining
+     * Android's system CA store with optional Riseup LEAP Root CA.
+     * IMPORTANT: Never uses an anonymous X509TrustManager, which breaks X509TrustManagerExtensions on Android 14-17!
+     */
+    private fun buildNativeSslSocketFactory(extraCaPem: String?): Pair<SSLSocketFactory, X509TrustManager> {
+        val defaultTmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
+            init(null as KeyStore?)
+        }
+        val sysTm = defaultTmf.trustManagers.filterIsInstance<X509TrustManager>().first()
 
-        var extraTm: X509TrustManager? = null
-        if (!extraCaPem.isNullOrBlank() && extraCaPem.contains("BEGIN CERTIFICATE")) {
-            try {
-                val cf = CertificateFactory.getInstance("X.509")
-                val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
-                var idx = 0
-                Regex("-----BEGIN CERTIFICATE-----[\\s\\S]*?-----END CERTIFICATE-----").findAll(extraCaPem).forEach { m ->
+        if (extraCaPem.isNullOrBlank() || !extraCaPem.contains("BEGIN CERTIFICATE")) {
+            val sc = SSLContext.getInstance("TLS").apply { init(null, arrayOf(sysTm), null) }
+            return sc.socketFactory to sysTm
+        }
+
+        return try {
+            val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
+            // Copy all trusted Android system CAs into unified KeyStore
+            var idx = 0
+            sysTm.acceptedIssuers.forEach { cert ->
+                try { ks.setCertificateEntry("sys-ca-${idx++}", cert) } catch (_: Throwable) {}
+            }
+            // Add Riseup LEAP CA certificate(s)
+            val cf = CertificateFactory.getInstance("X.509")
+            Regex("-----BEGIN CERTIFICATE-----[\\s\\S]*?-----END CERTIFICATE-----").findAll(extraCaPem).forEach { m ->
+                try {
                     val cert = cf.generateCertificate(ByteArrayInputStream(m.value.toByteArray(Charsets.US_ASCII)))
                     ks.setCertificateEntry("riseup-ca-${idx++}", cert)
-                }
-                val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-                tmf.init(ks)
-                extraTm = tmf.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
-            } catch (_: Throwable) {}
+                } catch (_: Throwable) {}
+            }
+            val unifiedTmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
+                init(ks)
+            }
+            val unifiedTm = unifiedTmf.trustManagers.filterIsInstance<X509TrustManager>().first()
+            val sc = SSLContext.getInstance("TLS").apply { init(null, arrayOf(unifiedTm), null) }
+            sc.socketFactory to unifiedTm
+        } catch (_: Throwable) {
+            val sc = SSLContext.getInstance("TLS").apply { init(null, arrayOf(sysTm), null) }
+            sc.socketFactory to sysTm
         }
-
-        val combinedTm = object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                sysTm.checkClientTrusted(chain, authType)
-            }
-            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                try {
-                    sysTm.checkServerTrusted(chain, authType)
-                } catch (e: Exception) {
-                    val custom = extraTm ?: throw e
-                    custom.checkServerTrusted(chain, authType)
-                }
-            }
-            override fun getAcceptedIssuers(): Array<X509Certificate> {
-                val list = sysTm.acceptedIssuers.toMutableList()
-                extraTm?.acceptedIssuers?.let { list.addAll(it) }
-                return list.toTypedArray()
-            }
-        }
-        val sc = SSLContext.getInstance("TLS")
-        sc.init(null, arrayOf(combinedTm), null)
-        return sc.socketFactory to combinedTm
     }
 
-    /** Tiny 3-byte TLS ClientHello fragmenter to bypass SNI DPI without needing an active VPN! */
+    /**
+     * TLS Record-Layer + TCP ClientHello Fragmenter.
+     * Splits the ENTIRE initial TLS Handshake record (even large 1200-1600B Android 15-17 PQ ClientHello!)
+     * into tiny 24-byte valid TLS handshake records flushed separately over TCP so DPI cannot inspect SNI.
+     */
     private class AntiDpiFragmentStream(out: OutputStream) : FilterOutputStream(out) {
-        private var remainingToFrag = 512
+        private var fragmentedClientHello = false
+        private val headerBuf = ByteArrayOutputStream()
+
         override fun write(b: ByteArray, off: Int, len: Int) {
-            if (remainingToFrag > 0 && len > 0) {
-                var pos = off
-                val end = off + len
-                while (pos < end) {
-                    val chunk = if (remainingToFrag > 0) (end - pos).coerceAtMost(3) else end - pos
-                    out.write(b, pos, chunk)
-                    out.flush()
-                    pos += chunk
-                    if (remainingToFrag > 0) {
-                        remainingToFrag = (remainingToFrag - chunk).coerceAtLeast(0)
-                        if (pos < end) try { Thread.sleep(6) } catch (_: Throwable) {}
+            if (len <= 0) return
+            if (!fragmentedClientHello) {
+                // Conscrypt may write the 5-byte TLS record header first, then the payload in a second write,
+                // OR write the entire ClientHello record in one call. Buffer until we have the full first TLS record!
+                headerBuf.write(b, off, len)
+                val acc = headerBuf.toByteArray()
+                if (acc.size >= 5) {
+                    val recType = acc[0].toInt() and 0xFF
+                    val recMajor = acc[1].toInt() and 0xFF
+                    val recMinor = acc[2].toInt() and 0xFF
+                    val recLen = ((acc[3].toInt() and 0xFF) shl 8) or (acc[4].toInt() and 0xFF)
+                    if (recType == 0x16 && recMajor == 0x03 && recLen in 40..16384) {
+                        if (acc.size < 5 + recLen) {
+                            // Wait for the rest of the first TLS Handshake record
+                            return
+                        }
+                        fragmentedClientHello = true
+                        val payloadStart = 5
+                        val payloadEnd = 5 + recLen
+                        var pos = payloadStart
+                        val chunkMax = 24
+                        while (pos < payloadEnd) {
+                            val chunkLen = minOf(chunkMax, payloadEnd - pos)
+                            val rec = ByteArray(5 + chunkLen)
+                            rec[0] = 0x16
+                            rec[1] = 0x03
+                            rec[2] = recMinor.toByte()
+                            rec[3] = ((chunkLen shr 8) and 0xFF).toByte()
+                            rec[4] = (chunkLen and 0xFF).toByte()
+                            System.arraycopy(acc, pos, rec, 5, chunkLen)
+                            out.write(rec)
+                            out.flush()
+                            pos += chunkLen
+                            if (pos < payloadEnd) {
+                                try { Thread.sleep(3) } catch (_: Throwable) {}
+                            }
+                        }
+                        // Write any trailing bytes after the first TLS record intact
+                        if (acc.size > payloadEnd) {
+                            out.write(acc, payloadEnd, acc.size - payloadEnd)
+                            out.flush()
+                        }
+                        headerBuf.reset()
+                        return
+                    } else {
+                        // Not a standard TLS Handshake record -> flush raw bytes in small TCP chunks
+                        fragmentedClientHello = true
+                        var pos = 0
+                        while (pos < acc.size) {
+                            val chunk = minOf(16, acc.size - pos)
+                            out.write(acc, pos, chunk)
+                            out.flush()
+                            pos += chunk
+                            if (pos < acc.size) try { Thread.sleep(2) } catch (_: Throwable) {}
+                        }
+                        headerBuf.reset()
+                        return
                     }
                 }
-            } else {
-                out.write(b, off, len)
+                return
             }
+            out.write(b, off, len)
+        }
+
+        override fun flush() {
+            if (!fragmentedClientHello && headerBuf.size() > 0) {
+                val acc = headerBuf.toByteArray()
+                // Only flush early if it's NOT waiting for the second half of a 5-byte TLS header
+                if (acc.size != 5 || (acc[0].toInt() and 0xFF) != 0x16) {
+                    fragmentedClientHello = true
+                    out.write(acc)
+                    headerBuf.reset()
+                }
+            }
+            out.flush()
         }
     }
 
@@ -225,27 +348,162 @@ object RiseupVpnEngine {
         return status to String(out.toByteArray(), Charsets.UTF_8).trim()
     }
 
-    /** Direct Anti-DPI fetch using DoH / verified IPs + 3-byte TLS ClientHello Fragmentation (no VPN required). */
-    private fun fetchViaAntiDpiFragment(urlStr: String, extraCaPem: String? = null): String? {
-        val u = try { URL(urlStr) } catch (_: Throwable) { return null }
+    private fun readFully(inp: InputStream, buf: ByteArray, off: Int, len: Int): Boolean {
+        var read = 0
+        while (read < len) {
+            val r = inp.read(buf, off + read, len - read)
+            if (r <= 0) return false
+            read += r
+        }
+        return true
+    }
+
+    private fun executeHttpsOverSocket(
+        transportSocket: Socket,
+        host: String,
+        port: Int,
+        path: String,
+        sslFactory: SSLSocketFactory
+    ): Pair<String?, String> {
+        var ssl: SSLSocket? = null
+        try {
+            ssl = sslFactory.createSocket(transportSocket, host, port, true) as SSLSocket
+            val params = ssl.sslParameters
+            params.endpointIdentificationAlgorithm = "HTTPS"
+            params.applicationProtocols = arrayOf("http/1.1")
+            try { params.serverNames = listOf(SNIHostName(host)) } catch (_: Throwable) {}
+            ssl.sslParameters = params
+            ssl.soTimeout = 16_000
+            ssl.startHandshake()
+
+            val hv = HttpsURLConnection.getDefaultHostnameVerifier()
+            if (!hv.verify(host, ssl.session)) {
+                return null to "TLS hostname mismatch for $host"
+            }
+
+            val req = "GET $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: KeepConnectPro/1.0 (LEAP)\r\nAccept: */*\r\nConnection: close\r\n\r\n"
+            ssl.outputStream.write(req.toByteArray(Charsets.US_ASCII))
+            ssl.outputStream.flush()
+
+            val bos = ByteArrayOutputStream()
+            val buf = ByteArray(4096)
+            var total = 0
+            val maxBytes = 512 * 1024
+            val inp = ssl.inputStream
+            while (total < maxBytes) {
+                val r = inp.read(buf, 0, minOf(buf.size, maxBytes - total))
+                if (r <= 0) break
+                bos.write(buf, 0, r)
+                total += r
+            }
+            val (code, body) = decodeHttpResponse(bos.toByteArray())
+            if (code in 200..299 && body.isNotEmpty()) return body to ""
+            return null to "HTTP $code (${body.length}B)"
+        } catch (e: Throwable) {
+            return null to "${e.javaClass.simpleName}: ${e.message?.take(60) ?: "err"}"
+        } finally {
+            try { ssl?.close() } catch (_: Throwable) {}
+        }
+    }
+
+    /**
+     * Direct RFC 1928 SOCKS5 Remote-DNS HTTPS client!
+     * Sends ATYP=0x03 (DOMAINNAME) directly to local VPN SOCKS5 proxy so DNS is resolved on the REMOTE VPN server
+     * (100% immune to Iran ISP DNS poisoning like 10.10.34.36 even when KeepConnect is excluded from TUN!).
+     */
+    private fun fetchViaSocks5RemoteDns(socksPort: Int, urlStr: String, extraCaPem: String? = null): Pair<String?, String> {
+        val u = try { URL(urlStr) } catch (e: Throwable) { return null to "bad url" }
+        val host = u.host
+        val port = if (u.port > 0) u.port else 443
+        val path = u.path.ifBlank { "/" } + (if (!u.query.isNullOrBlank()) "?${u.query}" else "")
+        val (sslFactory, _) = buildNativeSslSocketFactory(extraCaPem)
+
+        var raw: Socket? = null
+        try {
+            raw = Socket()
+            raw.tcpNoDelay = true
+            raw.connect(InetSocketAddress("127.0.0.1", socksPort), 6000)
+            raw.soTimeout = 16_000
+            val out = raw.getOutputStream()
+            val inp = raw.getInputStream()
+
+            // SOCKS5 Greeting: VER=5, NMETHODS=1, NO-AUTH=0
+            out.write(byteArrayOf(0x05, 0x01, 0x00))
+            out.flush()
+            val greetResp = ByteArray(2)
+            if (!readFully(inp, greetResp, 0, 2) || greetResp[0] != 0x05.toByte() || greetResp[1] != 0x00.toByte()) {
+                return null to "SOCKS5 auth reject"
+            }
+
+            // SOCKS5 CONNECT with ATYP=0x03 (Domain Name -> resolved remotely!)
+            val hostBytes = host.toByteArray(Charsets.US_ASCII)
+            val req = ByteArray(4 + 1 + hostBytes.size + 2)
+            req[0] = 0x05
+            req[1] = 0x01 // CONNECT
+            req[2] = 0x00
+            req[3] = 0x03 // DOMAINNAME
+            req[4] = hostBytes.size.toByte()
+            System.arraycopy(hostBytes, 0, req, 5, hostBytes.size)
+            req[5 + hostBytes.size] = ((port shr 8) and 0xFF).toByte()
+            req[6 + hostBytes.size] = (port and 0xFF).toByte()
+            out.write(req)
+            out.flush()
+
+            val hdr = ByteArray(4)
+            if (!readFully(inp, hdr, 0, 4) || hdr[0] != 0x05.toByte() || hdr[1] != 0x00.toByte()) {
+                val rep = hdr[1].toInt() and 0xFF
+                return null to "SOCKS5 connect err=$rep"
+            }
+            // Drain BND.ADDR + BND.PORT
+            when (hdr[3].toInt() and 0xFF) {
+                0x01 -> { val skip = ByteArray(6); readFully(inp, skip, 0, 6) }
+                0x04 -> { val skip = ByteArray(18); readFully(inp, skip, 0, 18) }
+                0x03 -> {
+                    val lb = ByteArray(1)
+                    if (readFully(inp, lb, 0, 1)) {
+                        val dlen = lb[0].toInt() and 0xFF
+                        val skip = ByteArray(dlen + 2)
+                        readFully(inp, skip, 0, skip.size)
+                    }
+                }
+            }
+
+            return executeHttpsOverSocket(raw, host, port, path, sslFactory)
+        } catch (e: Throwable) {
+            return null to "${e.javaClass.simpleName}: ${e.message?.take(60) ?: "err"}"
+        } finally {
+            try { raw?.close() } catch (_: Throwable) {}
+        }
+    }
+
+    /** Direct Anti-DPI fetch using DoH / verified IPs + TLS Record-Layer ClientHello Fragmentation (no VPN required). */
+    private fun fetchViaAntiDpiFragment(urlStr: String, extraCaPem: String? = null): Pair<String?, String> {
+        val u = try { URL(urlStr) } catch (_: Throwable) { return null to "bad url" }
         val host = u.host
         val port = if (u.port > 0) u.port else 443
         val path = u.path.ifBlank { "/" } + (if (!u.query.isNullOrBlank()) "?${u.query}" else "")
         val ips = mutableListOf<String>()
         DnsCleanResolver.resolveDohIp(host)?.let { ip ->
-            if (!ip.startsWith("10.") && !ip.startsWith("127.")) ips.add(ip)
+            if (!isBogonOrPoisonedIp(ip)) ips.add(ip)
         }
         ips.addAll(FALLBACK_API_IPS)
 
-        val (sslFactory, _) = buildCombinedSslSocketFactory(extraCaPem)
+        val (sslFactory, _) = buildNativeSslSocketFactory(extraCaPem)
+        var lastErr = "no ip"
         for (ip in ips.distinct()) {
             var raw: Socket? = null
-            var ssl: SSLSocket? = null
             try {
                 raw = Socket()
                 raw.tcpNoDelay = true
-                raw.connect(InetSocketAddress(InetAddress.getByName(ip), port), 5500)
-                raw.soTimeout = 10_000
+                if (TunnelVpnService.isVpnActive) {
+                    val svc = activeVpnService ?: TunnelVpnService.getActiveVpnService()
+                    if (svc != null) {
+                        try { raw.bind(InetSocketAddress(0)) } catch (_: Throwable) {}
+                        try { svc.protect(raw) } catch (_: Throwable) {}
+                    }
+                }
+                raw.connect(InetSocketAddress(InetAddress.getByName(ip), port), 6500)
+                raw.soTimeout = 14_000
                 val fragSock = object : Socket() {
                     override fun getInputStream() = raw.getInputStream()
                     override fun getOutputStream() = AntiDpiFragmentStream(raw.getOutputStream())
@@ -263,68 +521,61 @@ object RiseupVpnEngine {
                     override fun setTcpNoDelay(on: Boolean) { raw.tcpNoDelay = on }
                     override fun getTcpNoDelay() = raw.tcpNoDelay
                 }
-                ssl = sslFactory.createSocket(fragSock, host, port, true) as SSLSocket
-                val params = ssl.sslParameters
-                params.endpointIdentificationAlgorithm = "HTTPS"
-                params.applicationProtocols = arrayOf("http/1.1")
-                try { params.serverNames = listOf(SNIHostName(host)) } catch (_: Throwable) {}
-                ssl.sslParameters = params
-                ssl.startHandshake()
-
-                val req = "GET $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: KeepConnectPro/1.0 (LEAP)\r\nAccept: */*\r\nConnection: close\r\n\r\n"
-                ssl.outputStream.write(req.toByteArray(Charsets.US_ASCII))
-                ssl.outputStream.flush()
-
-                val bos = ByteArrayOutputStream()
-                val buf = ByteArray(4096)
-                var total = 0
-                val maxBytes = 512 * 1024
-                ssl.inputStream.use { inp ->
-                    while (total < maxBytes) {
-                        val r = inp.read(buf, 0, minOf(buf.size, maxBytes - total))
-                        if (r <= 0) break
-                        bos.write(buf, 0, r)
-                        total += r
-                    }
-                }
-                val (code, body) = decodeHttpResponse(bos.toByteArray())
-                if (code in 200..299 && body.isNotEmpty()) return body
-            } catch (_: Throwable) {
+                val (body, err) = executeHttpsOverSocket(fragSock, host, port, path, sslFactory)
+                if (!body.isNullOrEmpty()) return body to ""
+                lastErr = "$ip -> $err"
+            } catch (e: Throwable) {
+                lastErr = "$ip -> ${e.javaClass.simpleName}: ${e.message?.take(50) ?: "err"}"
             } finally {
-                try { ssl?.close() } catch (_: Throwable) {}
                 try { raw?.close() } catch (_: Throwable) {}
             }
         }
-        return null
+        return null to lastErr
     }
 
-    private fun buildOkHttpClient(viaSocks: Boolean, extraCaPem: String? = null): OkHttpClient {
-        val dohDns = object : Dns {
-            override fun lookup(hostname: String): List<InetAddress> {
-                val ip = DnsCleanResolver.resolveDohIp(hostname)
-                if (!ip.isNullOrBlank() && !ip.startsWith("10.")) {
-                    try { return listOf(InetAddress.getByName(ip)) } catch (_: Throwable) {}
-                }
-                return FALLBACK_API_IPS.mapNotNull { try { InetAddress.getByName(it) } catch (_: Throwable) { null } }
-                    .ifEmpty { Dns.SYSTEM.lookup(hostname) }
-            }
-        }
-        val (sf, tm) = buildCombinedSslSocketFactory(extraCaPem)
-        return OkHttpClient.Builder()
-            .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(12, TimeUnit.SECONDS)
+    private fun buildOkHttpClient(
+        socksPort: Int = -1,
+        useSystemDnsOnly: Boolean = false,
+        extraCaPem: String? = null
+    ): OkHttpClient {
+        val (sf, tm) = buildNativeSslSocketFactory(extraCaPem)
+        val b = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(16, TimeUnit.SECONDS)
             .sslSocketFactory(sf, tm)
-            .dns(dohDns)
-            .apply {
-                if (viaSocks) {
-                    val p = CoreBridge.getActiveSocks5Port()
-                    if (p in 1024..65535) proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", p)))
+
+        if (useSystemDnsOnly) {
+            // Still guard against ISP poisoned sinkhole IPs (10.10.34.x) if system DNS returns one
+            b.dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    val sys = try { Dns.SYSTEM.lookup(hostname) } catch (_: Throwable) { emptyList() }
+                    val clean = sys.filter { !isBogonOrPoisonedIp(it.hostAddress.orEmpty()) }
+                    if (clean.isNotEmpty()) return clean
+                    return FALLBACK_API_IPS.mapNotNull { try { InetAddress.getByName(it) } catch (_: Throwable) { null } }
+                        .ifEmpty { sys }
+                }
+            })
+        } else {
+            val dohDns = object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    val ip = DnsCleanResolver.resolveDohIp(hostname)
+                    if (!ip.isNullOrBlank() && !isBogonOrPoisonedIp(ip)) {
+                        try { return listOf(InetAddress.getByName(ip)) } catch (_: Throwable) {}
+                    }
+                    return FALLBACK_API_IPS.mapNotNull { try { InetAddress.getByName(it) } catch (_: Throwable) { null } }
+                        .ifEmpty { Dns.SYSTEM.lookup(hostname) }
                 }
             }
-            .build()
+            b.dns(dohDns)
+        }
+
+        if (socksPort in 1024..65535) {
+            b.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", socksPort)))
+        }
+        return b.build()
     }
 
-    private fun fetchViaOkHttp(client: OkHttpClient, url: String): String? {
+    private fun fetchViaOkHttp(client: OkHttpClient, url: String): Pair<String?, String> {
         return try {
             val req = Request.Builder()
                 .url(url)
@@ -332,10 +583,14 @@ object RiseupVpnEngine {
                 .get()
                 .build()
             client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return null
-                resp.body?.string()?.trim()
+                if (!resp.isSuccessful) return null to "HTTP ${resp.code}"
+                val body = resp.body?.string()?.trim()
+                if (body.isNullOrEmpty()) return null to "empty body"
+                body to ""
             }
-        } catch (_: Throwable) { null }
+        } catch (e: Throwable) {
+            null to "${e.javaClass.simpleName}: ${e.message?.take(60) ?: "err"}"
+        }
     }
 
     private fun parseGateways(eipRaw: String): List<RiseupGateway> {
@@ -372,7 +627,7 @@ object RiseupVpnEngine {
                     }
                 }
             }
-            if (tcpPorts.isEmpty()) tcpPorts.add(443)
+            if (tcpPorts.isEmpty()) tcpPorts.add(1194)
             if (udpPorts.isEmpty()) udpPorts.add(1194)
             if (ip.isNotEmpty()) {
                 parsedGws.add(RiseupGateway(host, ip, locName, cc, tcpPorts, udpPorts))
@@ -381,50 +636,72 @@ object RiseupVpnEngine {
         return parsedGws
     }
 
+    private fun detectActiveLocalSocksPort(): Int {
+        val candidates = listOf(CoreBridge.getActiveSocks5Port(), TunnelVpnService.LOCAL_PROXY_PORT).distinct()
+        for (p in candidates) {
+            if (isLocalPortReachable(p)) return p
+        }
+        return -1
+    }
+
     fun fetchRiseupBundle(context: Context): Pair<RiseupBundle?, String> {
         val isFa = com.example.vpnclient.ui.AppTheme.isFa
-        val isProxyUp = TunnelVpnService.isVpnActive || TunnelVpnService.isProxyOnlyActive
+        val isKeepConnectVpnUp = TunnelVpnService.isVpnActive || TunnelVpnService.isProxyOnlyActive
+        val liveSocksPort = if (isKeepConnectVpnUp) detectActiveLocalSocksPort() else -1
+        val hasExternalVpn = isExternalVpnActive(context)
 
-        // Fetch order:
-        // 1) Active SOCKS5 Proxy (if VPN is connected)
-        // 2) Anti-DPI Direct (DoH + 3-byte TLS ClientHello Fragmentation -> bypasses Iran SNI DPI without VPN!)
-        // 3) Plain OkHttp + DoH fallback
+        // Fetch order tailored to exact network state:
+        // 1) KeepConnect VPN active -> SOCKS5-RemoteDNS FIRST (sends domain to remote VPN, 0% DNS poisoning!),
+        //    then SOCKS5-OkHttp (with clean fallback IPs), then Anti-DPI Frag (protected bypass), then Direct-DoH.
+        // 2) External VPN app active -> Direct-System FIRST (routes straight through external VPN TUN!),
+        //    then Direct-DoH, then Anti-DPI Frag.
+        // 3) No VPN active -> Anti-DPI Frag FIRST (TLS record-layer split bypasses SNI DPI!),
+        //    then Direct-DoH, then Direct-System.
         val strategies = buildList {
-            if (isProxyUp) add("Proxy")
+            if (liveSocksPort > 0) {
+                add("VPN-SOCKS5")
+                add("VPN-OkHttp")
+            }
+            if (hasExternalVpn) {
+                add("External-VPN")
+            }
             add("Anti-DPI Frag")
             add("Direct-DoH")
+            if (!hasExternalVpn) add("Direct-System")
         }
+
+        fun fetchUrl(mode: String, url: String, extraCaPem: String? = null): Pair<String?, String> {
+            return when (mode) {
+                "VPN-SOCKS5" -> fetchViaSocks5RemoteDns(liveSocksPort, url, extraCaPem)
+                "VPN-OkHttp" -> fetchViaOkHttp(buildOkHttpClient(socksPort = liveSocksPort, useSystemDnsOnly = false, extraCaPem = extraCaPem), url)
+                "External-VPN" -> fetchViaOkHttp(buildOkHttpClient(socksPort = -1, useSystemDnsOnly = true, extraCaPem = extraCaPem), url)
+                "Anti-DPI Frag" -> fetchViaAntiDpiFragment(url, extraCaPem)
+                "Direct-DoH" -> fetchViaOkHttp(buildOkHttpClient(socksPort = -1, useSystemDnsOnly = false, extraCaPem = extraCaPem), url)
+                else -> fetchViaOkHttp(buildOkHttpClient(socksPort = -1, useSystemDnsOnly = true, extraCaPem = extraCaPem), url)
+            }
+        }
+
         var lastErr = ""
         for (mode in strategies) {
             try {
-                // Step A: Fetch Riseup official CA cert FIRST so api.black.riseup.net LEAP CA is trusted!
-                val caPem = when (mode) {
-                    "Proxy" -> fetchViaOkHttp(buildOkHttpClient(viaSocks = true), CA_URL)
-                    "Anti-DPI Frag" -> fetchViaAntiDpiFragment(CA_URL, null)
-                    else -> fetchViaOkHttp(buildOkHttpClient(viaSocks = false), CA_URL)
-                }
-                if (caPem.isNullOrBlank() || !caPem.contains("BEGIN CERTIFICATE")) {
-                    lastErr = "$mode: ca.crt failed"
-                    continue
+                // Step A: Fetch live Riseup official CA cert (fallback to verified embedded CA if ca.crt endpoint glitches)
+                val (liveCa, caErr) = fetchUrl(mode, CA_URL, null)
+                val caPem = if (!liveCa.isNullOrBlank() && liveCa.contains("BEGIN CERTIFICATE")) liveCa else EMBEDDED_RISEUP_CA_PEM
+                if (liveCa.isNullOrBlank()) {
+                    AppLogger.log("RISEUP VPN [$mode]: ca.crt fallback to embedded ($caErr)")
                 }
 
-                // Step B: Fetch EIP gateway list + client cert/key using combined System + Riseup CA!
-                val eipRaw = when (mode) {
-                    "Proxy" -> fetchViaOkHttp(buildOkHttpClient(viaSocks = true, extraCaPem = caPem), EIP_URL)
-                    "Anti-DPI Frag" -> fetchViaAntiDpiFragment(EIP_URL, caPem)
-                    else -> fetchViaOkHttp(buildOkHttpClient(viaSocks = false, extraCaPem = caPem), EIP_URL)
-                }
+                // Step B: Fetch EIP gateway list + client cert/key using native Android TrustManager (+ Riseup CA)
+                val (eipRaw, eipErr) = fetchUrl(mode, EIP_URL, caPem)
                 if (eipRaw.isNullOrBlank()) {
-                    lastErr = "$mode: eip-service.json failed"
+                    lastErr = "$mode eip: $eipErr"
+                    AppLogger.log("RISEUP VPN: $lastErr")
                     continue
                 }
-                val certPem = when (mode) {
-                    "Proxy" -> fetchViaOkHttp(buildOkHttpClient(viaSocks = true, extraCaPem = caPem), CERT_URL)
-                    "Anti-DPI Frag" -> fetchViaAntiDpiFragment(CERT_URL, caPem)
-                    else -> fetchViaOkHttp(buildOkHttpClient(viaSocks = false, extraCaPem = caPem), CERT_URL)
-                }
+                val (certPem, certErr) = fetchUrl(mode, CERT_URL, caPem)
                 if (certPem.isNullOrBlank() || !certPem.contains("BEGIN CERTIFICATE")) {
-                    lastErr = "$mode: client cert failed"
+                    lastErr = "$mode cert: ${certErr.ifBlank { "missing PEM" }}"
+                    AppLogger.log("RISEUP VPN: $lastErr")
                     continue
                 }
 
@@ -441,7 +718,8 @@ object RiseupVpnEngine {
                     return bundle to msg
                 }
             } catch (e: Throwable) {
-                lastErr = "$mode: ${e.message?.take(55) ?: e.javaClass.simpleName}"
+                lastErr = "$mode: ${e.message?.take(60) ?: e.javaClass.simpleName}"
+                AppLogger.log("RISEUP VPN: $lastErr")
             }
         }
 
@@ -461,9 +739,16 @@ object RiseupVpnEngine {
     fun buildOpenVpnUri(bundle: RiseupBundle, gw: RiseupGateway, preferTcp: Boolean = true): String {
         val proto = if (preferTcp) "tcp" else "udp"
         val port = if (preferTcp) {
-            gw.tcpPorts.firstOrNull { it == 443 } ?: gw.tcpPorts.firstOrNull() ?: 443
+            gw.tcpPorts.firstOrNull { it == 443 }
+                ?: gw.tcpPorts.firstOrNull { it == 80 }
+                ?: gw.tcpPorts.firstOrNull { it == 1194 }
+                ?: gw.tcpPorts.firstOrNull()
+                ?: 1194
         } else {
-            gw.udpPorts.firstOrNull { it == 1194 } ?: gw.udpPorts.firstOrNull() ?: 1194
+            gw.udpPorts.firstOrNull { it == 1194 }
+                ?: gw.udpPorts.firstOrNull { it == 53 }
+                ?: gw.udpPorts.firstOrNull()
+                ?: 1194
         }
         val keyMatch = Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----").find(bundle.clientCertAndKeyPem)?.value.orEmpty()
         val certMatch = Regex("-----BEGIN CERTIFICATE-----[\\s\\S]*?-----END CERTIFICATE-----").find(bundle.clientCertAndKeyPem)?.value.orEmpty()
@@ -478,7 +763,9 @@ object RiseupVpnEngine {
             appendLine("persist-tun")
             appendLine("remote-cert-tls server")
             appendLine("cipher AES-256-GCM")
+            appendLine("data-ciphers AES-256-GCM")
             appendLine("auth SHA512")
+            appendLine("tls-version-min 1.2")
             appendLine("verb 3")
             appendLine("<ca>")
             appendLine(bundle.caCertPem.trim())

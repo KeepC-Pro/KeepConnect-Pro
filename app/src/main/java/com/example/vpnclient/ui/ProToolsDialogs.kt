@@ -388,7 +388,7 @@ fun NetworkScannerSuiteDialog(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (activeScanner < 0) (if (isFa) "مرکز اسکنرهای 3D KeepConnect" else "KeepConnect 3D Scanner Hub")
+                                    text = if (activeScanner < 0) (if (isFa) "مرکز اسکنرهای KeepConnect" else "KeepConnect Scanner Hub")
                                     else scannerCards.first { it.id == activeScanner }.title,
                                     color = hubAccent,
                                     fontSize = 15.sp,
@@ -1549,36 +1549,38 @@ fun VpsAutoDeployDialog(
     var resultMsg by remember { mutableStateOf("") }
 
     @Composable
-    fun tfColors() = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = AppTheme.GrayLight,
-        unfocusedTextColor = AppTheme.GrayLight,
-        focusedBorderColor = Color(0xFF2DD4BF),
-        unfocusedBorderColor = AppTheme.BorderSubtle
-    )
+    fun tfColors() = kpcSculptedTextFieldColors(Color(0xFF0EA5E9))
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = AppTheme.SurfaceCard) {
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text(if (isFa) "🚀 راه‌انداز خودکار سرور شخصی (VPS Deployer)" else "🚀 1-Click VPS Auto-Deployer", color = Color(0xFF2DD4BF), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                        Text(if (isFa) "نصب خودکار روی سرور لینوکس via SSH و ساخت کانفیگ آماده" else "Deploy over SSH & auto-import ready config", color = AppTheme.GrayMuted, fontSize = 10.5.sp)
-                    }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = AppTheme.GrayMuted)
-                    }
-                }
-                HorizontalDivider(color = AppTheme.BorderSubtle, modifier = Modifier.padding(vertical = 8.dp))
+        KpcSculptedBackdrop {
+            Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                KpcSculptedHeaderCard(
+                    title = if (isFa) "راه‌انداز خودکار سرور شخصی (VPS)" else "1-Click VPS Auto-Deployer",
+                    subtitle = if (isFa) "نصب خودکار روی سرور لینوکس از طریق SSH و ساخت کانفیگ" else "Deploy over SSH & auto-import ready config",
+                    icon = Icons.Rounded.RocketLaunch,
+                    colorStart = Color(0xFF0EA5E9),
+                    colorEnd = Color(0xFF2563EB),
+                    onDismiss = onDismiss
+                )
 
-                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        VpsDeployProtocol.values().forEach { p ->
-                            val sel = selectedProto == p
-                            Surface(
-                                color = if (sel) Color(0xFF024F4D) else AppTheme.SurfaceDark,
-                                shape = RoundedCornerShape(7.dp),
-                                border = androidx.compose.foundation.BorderStroke(0.8.dp, if (sel) Color(0xFF2DD4BF) else AppTheme.BorderSubtle),
-                                modifier = Modifier.clickable {
+                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Settings3DCard(accent = Color(0xFF0EA5E9)) {
+                        Settings3DSectionHeader(
+                            title = if (isFa) "پروتکل و مشخصات سرور" else "Protocol & Server Credentials",
+                            subtitle = if (isFa) "پروتکل خروجی و اطلاعات SSH سرور را وارد کنید" else "Select protocol and enter SSH access",
+                            icon = Icons.Rounded.Dns,
+                            colorStart = Color(0xFF0EA5E9),
+                            colorEnd = Color(0xFF0284C7)
+                        )
+                        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            VpsDeployProtocol.values().forEach { p ->
+                                Settings3DKeycap(
+                                    label = p.label,
+                                    selected = selectedProto == p,
+                                    accentStart = Color(0xFF0EA5E9),
+                                    accentEnd = Color(0xFF2563EB),
+                                    modifier = Modifier.widthIn(min = 96.dp)
+                                ) {
                                     selectedProto = p
                                     servicePort = when (p) {
                                         VpsDeployProtocol.MASTERDNS -> "53"
@@ -1592,52 +1594,57 @@ fun VpsAutoDeployDialog(
                                         else -> "www.cloudflare.com"
                                     }
                                 }
-                            ) {
-                                Text(p.label, color = if (sel) Color.White else AppTheme.GrayMuted, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                             }
                         }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = vpsHost, onValueChange = { vpsHost = it }, label = { Text(if (isFa) "IP یا دامنه VPS" else "VPS IP / Domain", fontSize = 10.sp) }, singleLine = true, modifier = Modifier.weight(1f), colors = tfColors())
-                        OutlinedTextField(value = sshPort, onValueChange = { sshPort = it.filter { c -> c.isDigit() }.take(5) }, label = { Text("SSH", fontSize = 10.sp) }, singleLine = true, modifier = Modifier.width(74.dp), colors = tfColors())
-                        OutlinedTextField(value = servicePort, onValueChange = { servicePort = it.filter { c -> c.isDigit() }.take(5) }, label = { Text("Port", fontSize = 10.sp) }, singleLine = true, modifier = Modifier.width(82.dp), colors = tfColors())
-                    }
-                    OutlinedTextField(
-                        value = rootPassword,
-                        onValueChange = { rootPassword = it },
-                        label = { Text(if (isFa) "پسورد Root سرور" else "Server Root Password", fontSize = 10.sp) },
-                        singleLine = true,
-                        visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            Text(if (showPass) "🙈" else "👁", fontSize = 14.sp, modifier = Modifier.clickable { showPass = !showPass }.padding(horizontal = 8.dp))
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = tfColors()
-                    )
-                    if (selectedProto != VpsDeployProtocol.AMNEZIAWG && selectedProto != VpsDeployProtocol.OPENVPN) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = vpsHost, onValueChange = { vpsHost = it }, label = { Text(if (isFa) "IP یا دامنه VPS" else "VPS IP / Domain", fontSize = 10.sp) }, singleLine = true, shape = RoundedCornerShape(13.dp), modifier = Modifier.weight(1f), colors = tfColors())
+                            OutlinedTextField(value = sshPort, onValueChange = { sshPort = it.filter { c -> c.isDigit() }.take(5) }, label = { Text("SSH", fontSize = 10.sp) }, singleLine = true, shape = RoundedCornerShape(13.dp), modifier = Modifier.width(74.dp), colors = tfColors())
+                            OutlinedTextField(value = servicePort, onValueChange = { servicePort = it.filter { c -> c.isDigit() }.take(5) }, label = { Text("Port", fontSize = 10.sp) }, singleLine = true, shape = RoundedCornerShape(13.dp), modifier = Modifier.width(82.dp), colors = tfColors())
+                        }
                         OutlinedTextField(
-                            value = sniOrDomain,
-                            onValueChange = { sniOrDomain = it },
-                            label = {
-                                Text(
-                                    
-                                    if (selectedProto == VpsDeployProtocol.MASTERDNS) (if (isFa) "دامنه NS کلودفلر (v.domain.com)" else "Cloudflare NS Domain")
-                                    else (if (isFa) "دامنه SNI / نقاب (www.cloudflare.com)" else "SNI / Masquerade Domain"),
-                                    fontSize = 10.sp
-                                )
-                            },
+                            value = rootPassword,
+                            onValueChange = { rootPassword = it },
+                            label = { Text(if (isFa) "پسورد Root سرور" else "Server Root Password", fontSize = 10.sp) },
                             singleLine = true,
+                            shape = RoundedCornerShape(13.dp),
+                            visualTransformation = if (showPass) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                Text(if (showPass) "🙈" else "👁", fontSize = 14.sp, modifier = Modifier.clickable { showPass = !showPass }.padding(horizontal = 8.dp))
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             colors = tfColors()
                         )
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (isFa) "عبور اتصال SSH از تانل VPN فعال (پورت 10808)" else "Tunnel SSH through active VPN (127.0.0.1:10808)", color = AppTheme.GrayLight, fontSize = 11.sp)
-                        Switch(checked = useVpnProxy, onCheckedChange = { useVpnProxy = it }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF024F4D)))
-                    }
+                        if (selectedProto != VpsDeployProtocol.AMNEZIAWG && selectedProto != VpsDeployProtocol.OPENVPN) {
+                            OutlinedTextField(
+                                value = sniOrDomain,
+                                onValueChange = { sniOrDomain = it },
+                                label = {
+                                    Text(
+                                        if (selectedProto == VpsDeployProtocol.MASTERDNS) (if (isFa) "دامنه NS کلودفلر (v.domain.com)" else "Cloudflare NS Domain")
+                                        else (if (isFa) "دامنه SNI / نقاب (www.cloudflare.com)" else "SNI / Masquerade Domain"),
+                                        fontSize = 10.sp
+                                    )
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(13.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = tfColors()
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (isFa) "عبور اتصال SSH از تانل VPN فعال (پورت 10808)" else "Tunnel SSH through active VPN (127.0.0.1:10808)", color = S3D.textPrimary, fontSize = 11.2.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                            Settings3DSwitch(checked = useVpnProxy, accentStart = Color(0xFF0EA5E9), accentEnd = Color(0xFF2563EB), onCheckedChange = { useVpnProxy = it })
+                        }
 
-                    Button(
-                        onClick = {
+                        KpcSculptedPrimaryButton(
+                            label = if (isDeploying) (if (isFa) "در حال نصب روی سرور..." else "Installing on VPS...") else (if (isFa) "نصب خودکار و ساخت کانفیگ" else "Auto-Install & Import Config"),
+                            icon = Icons.Rounded.RocketLaunch,
+                            colorStart = Color(0xFF0EA5E9),
+                            colorEnd = Color(0xFF2563EB),
+                            enabled = !isDeploying,
+                            isLoading = isDeploying,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             if (!isDeploying) {
                                 isDeploying = true
                                 deployLogs = ""
@@ -1668,29 +1675,29 @@ fun VpsAutoDeployDialog(
                                     }
                                 }
                             }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF024F4D)),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (isDeploying) (if (isFa) "⏳ در حال نصب روی سرور..." else "⏳ Installing on VPS...") else (if (isFa) "⚡ نصب خودکار و ساخت کانفیگ" else "⚡ Auto-Install & Import Config"), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                        }
                     }
 
                     if (resultMsg.isNotBlank()) {
-                        Text(resultMsg, color = if (resultMsg.startsWith("✓")) Color(0xFF4ADE80) else Color(0xFFFCA5A5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        KpcSculptedWell(accent = if (resultMsg.startsWith("✓")) S3D.emerald else Color(0xFFEF4444)) {
+                            Text(resultMsg, color = if (resultMsg.startsWith("✓")) Color(0xFF4ADE80) else Color(0xFFF87171), fontSize = 11.2.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                     if (deployedUri.isNotBlank()) {
-                        Surface(color = Color(0xFF061A1D), shape = RoundedCornerShape(8.dp), border = androidx.compose.foundation.BorderStroke(0.8.dp, Color(0xFF2DD4BF)), modifier = Modifier.fillMaxWidth().clickable {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("Deployed Config", deployedUri))
-                            KpcToast.makeText(context, if (isFa) "لینک کانفیگ کپی شد ✓" else "Config URI copied ✓", Toast.LENGTH_SHORT).show()
-                        }) {
-                            Text(deployedUri, color = Color(0xFF99F6E4), fontSize = 10.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(10.dp))
+                        KpcSculptedWell(
+                            accent = S3D.teal,
+                            modifier = Modifier.clickable {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("Deployed Config", deployedUri))
+                                KpcToast.makeText(context, if (isFa) "لینک کانفیگ کپی شد ✓" else "Config URI copied ✓", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Text(deployedUri, color = S3D.teal, fontSize = 10.2.sp, fontFamily = FontFamily.Monospace)
                         }
                     }
                     if (deployLogs.isNotBlank()) {
-                        Surface(color = Color(0xFF010B13), shape = RoundedCornerShape(8.dp), border = androidx.compose.foundation.BorderStroke(0.7.dp, Color(0xFF1E2D4A)), modifier = Modifier.fillMaxWidth()) {
-                            Text(deployLogs, color = Color(0xFFCBD5E1), fontSize = 9.5.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(8.dp))
+                        KpcSculptedWell(accent = Color(0xFF0EA5E9)) {
+                            Text(deployLogs, color = S3D.textPrimary, fontSize = 9.8.sp, fontFamily = FontFamily.Monospace)
                         }
                     }
                 }
@@ -1714,94 +1721,130 @@ fun GeoAndTrafficDialog(
     var refreshTick by remember { mutableIntStateOf(0) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = AppTheme.SurfaceCard) {
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (isFa) "🌍 آپدیت GeoIP/Geosite و مصرف ترافیک" else "🌍 GeoData Updater & Server Traffic", color = Color(0xFF2DD4BF), fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = AppTheme.GrayMuted)
-                    }
-                }
-                HorizontalDivider(color = AppTheme.BorderSubtle, modifier = Modifier.padding(vertical = 8.dp))
+        KpcSculptedBackdrop {
+            Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                KpcSculptedHeaderCard(
+                    title = if (isFa) "آپدیت GeoIP و مصرف ترافیک" else "GeoData Updater & Server Traffic",
+                    subtitle = if (isFa) "بروزرسانی دیتابیس قوانین و آمار مصرف هر سرور" else "Update routing databases & inspect traffic",
+                    icon = Icons.Rounded.DataUsage,
+                    colorStart = Color(0xFFF59E0B),
+                    colorEnd = Color(0xFFEA580C),
+                    onDismiss = onDismiss
+                )
 
-                Surface(color = AppTheme.SurfaceDark, shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(0.9.dp, AppTheme.BorderSubtle), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("geoip.dat: ${geoStatus.geoipSizeText}  •  geosite.dat: ${geoStatus.geositeSizeText}", color = Color(0xFF99F6E4), fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                        Text("${if (isFa) "آخرین بروزرسانی" else "Last Updated"}: ${geoStatus.lastUpdatedText}", color = AppTheme.GrayMuted, fontSize = 10.sp)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(true to (if (isFa) "قوانین کامل ایران (Chocolate4U)" else "Iran Enhanced Rules"), false to (if (isFa) "استاندارد (Loyalsoldier)" else "Standard Global")).forEach { (isIr, lbl) ->
-                                val sel = iranEnhanced == isIr
-                                Surface(color = if (sel) Color(0xFF024F4D) else AppTheme.SurfaceCard, shape = RoundedCornerShape(6.dp), border = androidx.compose.foundation.BorderStroke(0.8.dp, if (sel) Color(0xFF2DD4BF) else AppTheme.BorderSubtle), modifier = Modifier.weight(1f).clickable { iranEnhanced = isIr }) {
-                                    Text(lbl, color = if (sel) Color.White else AppTheme.GrayMuted, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 6.dp))
+                Settings3DCard(accent = Color(0xFFF59E0B)) {
+                    Settings3DSectionHeader(
+                        title = if (isFa) "فایل‌های GeoIP و Geosite" else "GeoIP & Geosite Databases",
+                        subtitle = "${if (isFa) "آخرین بروزرسانی" else "Last Updated"}: ${geoStatus.lastUpdatedText}",
+                        icon = Icons.Rounded.Public,
+                        colorStart = Color(0xFFF59E0B),
+                        colorEnd = Color(0xFFEA580C)
+                    )
+                    KpcSculptedWell(accent = Color(0xFFF59E0B)) {
+                        Text(
+                            "geoip.dat: ${geoStatus.geoipSizeText}  •  geosite.dat: ${geoStatus.geositeSizeText}",
+                            color = S3D.teal,
+                            fontSize = 11.2.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Settings3DKeycap(
+                            label = if (isFa) "قوانین کامل ایران" else "Iran Enhanced",
+                            subLabel = "CHOCOLATE4U",
+                            selected = iranEnhanced,
+                            accentStart = Color(0xFFF59E0B),
+                            accentEnd = Color(0xFFEA580C),
+                            modifier = Modifier.weight(1f)
+                        ) { iranEnhanced = true }
+                        Settings3DKeycap(
+                            label = if (isFa) "استاندارد جهانی" else "Standard Global",
+                            subLabel = "LOYALSOLDIER",
+                            selected = !iranEnhanced,
+                            accentStart = Color(0xFF06B6D4),
+                            accentEnd = Color(0xFF0284C7),
+                            modifier = Modifier.weight(1f)
+                        ) { iranEnhanced = false }
+                    }
+                    KpcSculptedPrimaryButton(
+                        label = if (isUpdatingGeo) (if (isFa) "در حال دانلود..." else "Downloading...") else (if (isFa) "دانلود و آپدیت فایل‌های GeoData" else "Update geoip.dat & geosite.dat"),
+                        icon = Icons.Rounded.Download,
+                        colorStart = Color(0xFFF59E0B),
+                        colorEnd = Color(0xFFEA580C),
+                        enabled = !isUpdatingGeo,
+                        isLoading = isUpdatingGeo,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (!isUpdatingGeo) {
+                            isUpdatingGeo = true
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    GeoDatUpdater.updateGeoFiles(context, iranEnhanced) { p ->
+                                        scope.launch(Dispatchers.Main) { geoMsg = p }
+                                    }
                                 }
+                                geoStatus = GeoDatUpdater.getGeoStatus(context)
+                                geoMsg = res
+                                isUpdatingGeo = false
                             }
                         }
-                        Button(
-                            onClick = {
-                                if (!isUpdatingGeo) {
-                                    isUpdatingGeo = true
-                                    scope.launch {
-                                        val res = withContext(Dispatchers.IO) {
-                                            GeoDatUpdater.updateGeoFiles(context, iranEnhanced) { p ->
-                                                scope.launch(Dispatchers.Main) { geoMsg = p }
-                                            }
-                                        }
-                                        geoStatus = GeoDatUpdater.getGeoStatus(context)
-                                        geoMsg = res
-                                        isUpdatingGeo = false
-                                    }
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF024F4D)),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (isUpdatingGeo) (if (isFa) "⏳ در حال دانلود..." else "⏳ Downloading...") else (if (isFa) "⬇ دانلود و آپدیت فایل‌های GeoData" else "⬇ Update geoip.dat & geosite.dat"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-                        }
-                        if (geoMsg.isNotBlank()) Text(geoMsg, color = if (geoMsg.startsWith("✓")) Color(0xFF4ADE80) else Color(0xFF2DD4BF), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    val (cleanMsg, refreshedGeo) = withContext(Dispatchers.IO) {
-                                        val m = SystemCleanerEngine.cleanAllExtraCaches(context, alsoClearGeoCache = true)
-                                        m to GeoDatUpdater.getGeoStatus(context)
-                                    }
-                                    geoMsg = cleanMsg
-                                    geoStatus = refreshedGeo
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF231217)),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = if (isFa) "🧹 پاکسازی کامل کش‌ها، GeoIP و فایل‌های اضافی" else "🧹 Clean All Caches, GeoIP Cache & Temp Files",
-                                color = Color(0xFFFCA5A5),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
-                            )
+                    }
+                    if (geoMsg.isNotBlank()) {
+                        Text(
+                            geoMsg,
+                            color = if (geoMsg.startsWith("✓")) Color(0xFF4ADE80) else S3D.cyan,
+                            fontSize = 10.2.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    KpcSculptedSecondaryButton(
+                        label = if (isFa) "پاکسازی کامل کش‌ها، GeoIP و فایل‌های اضافی" else "Clean All Caches, GeoIP Cache & Temp Files",
+                        icon = Icons.Rounded.CleaningServices,
+                        accent = Color(0xFFF87171),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        scope.launch {
+                            val (cleanMsg, refreshedGeo) = withContext(Dispatchers.IO) {
+                                val m = SystemCleanerEngine.cleanAllExtraCaches(context, alsoClearGeoCache = true)
+                                m to GeoDatUpdater.getGeoStatus(context)
+                            }
+                            geoMsg = cleanMsg
+                            geoStatus = refreshedGeo
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (isFa) "📊 مصرف ترافیک ثبت‌شده هر سرور" else "📊 Persistent Traffic Per Server", color = Color(0xFF2DD4BF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    TextButton(onClick = {
-                        TunnelMonitorEngine.clearAllTrafficStats(context)
-                        refreshTick++
-                    }) {
-                        Text(if (isFa) "ریست آمار" else "Reset", color = Color(0xFFFCA5A5), fontSize = 10.5.sp)
+                Settings3DCard(accent = Color(0xFF14B8A6), modifier = Modifier.weight(1f)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Settings3DIconOrb(icon = Icons.Rounded.BarChart, colorStart = Color(0xFF14B8A6), colorEnd = Color(0xFF059669), size = 30.dp, iconSize = 16.dp)
+                            Text(if (isFa) "مصرف ترافیک ثبت‌شده هر سرور" else "Persistent Traffic Per Server", color = S3D.textPrimary, fontWeight = FontWeight.Black, fontSize = 12.8.sp)
+                        }
+                        TextButton(onClick = {
+                            TunnelMonitorEngine.clearAllTrafficStats(context)
+                            refreshTick++
+                        }) {
+                            Text(if (isFa) "ریست آمار" else "Reset", color = Color(0xFFF87171), fontSize = 10.8.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-                }
-
-                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(servers, key = { "${it.id}_$refreshTick" }) { srv ->
-                        val totalBytes = TunnelMonitorEngine.getServerTrafficBytes(context, srv.id)
-                        Surface(color = AppTheme.SurfaceDark, shape = RoundedCornerShape(8.dp), border = androidx.compose.foundation.BorderStroke(0.7.dp, AppTheme.BorderSubtle), modifier = Modifier.fillMaxWidth()) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("${srv.countryFlag} ${srv.name.ifBlank { srv.address }}", color = AppTheme.GrayLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                Text(TunnelVpnService.formatBytes(totalBytes), color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace)
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(servers, key = { "${it.id}_$refreshTick" }) { srv ->
+                            val totalBytes = TunnelMonitorEngine.getServerTrafficBytes(context, srv.id)
+                            val rowShape = RoundedCornerShape(12.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(rowShape)
+                                    .background(S3D.wellBg)
+                                    .border(0.8.dp, S3D.wellBorderBottom, rowShape)
+                                    .padding(horizontal = 11.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("${srv.countryFlag} ${srv.name.ifBlank { srv.address }}", color = S3D.textPrimary, fontSize = 11.8.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(TunnelVpnService.formatBytes(totalBytes), color = Color(0xFF4ADE80), fontSize = 11.2.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace)
                             }
                         }
                     }

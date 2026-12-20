@@ -87,6 +87,8 @@ class TunnelVpnService : VpnService() {
         @Volatile var directDownSpeedText: String = "↓ 0 B/s"
         @Volatile var directTotalText: String = "0 B"
 
+        fun getActiveVpnService(): VpnService? = activeInstance
+
         fun protectFd(fd: Int): Boolean {
             if (fd <= 0) return false
             return try { activeInstance?.protect(fd) ?: false } catch (_: Throwable) { false }
@@ -160,6 +162,7 @@ class TunnelVpnService : VpnService() {
         try {
             com.example.vpnclient.core.AetherBridge.protectActiveSocket(null)
             com.example.vpnclient.core.CleanIpScannerEngine.protectActiveSocket(null)
+            com.example.vpnclient.core.RiseupVpnEngine.protectActiveSocket(null)
         } catch (_: Throwable) {}
                 try {
                     val nm = context.getSystemService(NotificationManager::class.java)
@@ -362,6 +365,7 @@ class TunnelVpnService : VpnService() {
         try {
             com.example.vpnclient.core.AetherBridge.protectActiveSocket(null)
             com.example.vpnclient.core.CleanIpScannerEngine.protectActiveSocket(null)
+            com.example.vpnclient.core.RiseupVpnEngine.protectActiveSocket(null)
         } catch (_: Throwable) {}
         if (activeInstance === this) activeInstance = null
         super.onDestroy()
@@ -769,6 +773,7 @@ class TunnelVpnService : VpnService() {
         com.example.vpnclient.core.NetworkScannerEngine.protectActiveSocket(this@TunnelVpnService)
         com.example.vpnclient.core.FirefoxVpnEngine.protectActiveSocket(this@TunnelVpnService)
         com.example.vpnclient.core.OperaVpnEngine.protectActiveSocket(this@TunnelVpnService)
+        com.example.vpnclient.core.RiseupVpnEngine.protectActiveSocket(this@TunnelVpnService)
         com.example.vpnclient.core.SshTunnelBridge.protectActiveSocket(this@TunnelVpnService)
         com.example.vpnclient.core.SniScannerEngine.protectActiveSocket(this@TunnelVpnService)
         ConfigGenerator.syncRoutingPrefs(this@TunnelVpnService)
@@ -780,6 +785,13 @@ class TunnelVpnService : VpnService() {
             synchronized(startLock) {
                 if (mySeq != connectSeq.get()) return@synchronized
                 try {
+                    // If switching to Firefox VPN while another VPN is currently UP, pre-fetch/renew the
+                    // Mozilla Guardian ProxyPass JWT BEFORE tearing down the active tunnel (avoids HTTP 451!).
+                    if (CoreBridge.activeEngineLabel == "FIREFOX-VPN" && (isVpnActive || isProxyOnlyActive)) {
+                        try {
+                            com.example.vpnclient.core.FirefoxVpnEngine.preWarmProxyPassIfNeeded(this@TunnelVpnService)
+                        } catch (_: Throwable) {}
+                    }
                     isVpnActive = false
                     stopStatsMonitorLoop()
                     connectedIpAddress = ""
@@ -1102,6 +1114,7 @@ class TunnelVpnService : VpnService() {
         try {
             com.example.vpnclient.core.AetherBridge.protectActiveSocket(null)
             com.example.vpnclient.core.CleanIpScannerEngine.protectActiveSocket(null)
+            com.example.vpnclient.core.RiseupVpnEngine.protectActiveSocket(null)
         } catch (_: Throwable) {}
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

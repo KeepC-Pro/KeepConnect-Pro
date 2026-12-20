@@ -163,6 +163,8 @@ data class FxVpnSettings(
 
 object FirefoxVpnEngine {
     const val LOCAL_FX_SOCKS_PORT = 10832
+    const val DEFAULT_FREE_QUOTA_BYTES = 50L * 1024L * 1024L * 1024L // 50 GB Mozilla Free IP Protection allowance
+    private val FASTLY_FALLBACK_EDGE_IPS = listOf("23.235.42.11", "23.235.42.8", "23.235.42.10")
     const val OAUTH_CLIENT_ID = "a2270f727f45f648"
     const val LEGACY_CLIENT_ID = "5882386c6d801776"
     const val OAUTH_REDIRECT_URI = "https://accounts.firefox.com/oauth/success/$OAUTH_CLIENT_ID"
@@ -434,6 +436,11 @@ object FirefoxVpnEngine {
                 val o = arr.optJSONObject(i) ?: continue
                 val id = o.optString("id", "").trim()
                 if (id.isEmpty()) continue
+                val savedLimit = o.optLong("quotaLimitBytes", -1L)
+                val savedRem = o.optLong("quotaRemainingBytes", -1L)
+                val savedLocal = o.optLong("localUsedSinceSyncBytes", 0L).coerceAtLeast(0L)
+                val effectiveLimit = if (savedLimit > 0L) savedLimit else DEFAULT_FREE_QUOTA_BYTES
+                val effectiveRem = if (savedRem >= 0L) savedRem else (effectiveLimit - savedLocal).coerceAtLeast(0L)
                 list.add(
                     FxAccountRecord(
                         id = id,
@@ -443,12 +450,12 @@ object FirefoxVpnEngine {
                         accessExpiresAtSec = o.optLong("accessExpiresAtSec", 0L),
                         proxyPassJwt = o.optString("proxyPassJwt", ""),
                         proxyPassExpSec = o.optLong("proxyPassExpSec", 0L),
-                        quotaLimitBytes = o.optLong("quotaLimitBytes", -1L),
-                        quotaRemainingBytes = o.optLong("quotaRemainingBytes", -1L),
+                        quotaLimitBytes = effectiveLimit,
+                        quotaRemainingBytes = effectiveRem,
                         quotaResetAt = o.optString("quotaResetAt", ""),
                         authMethod = o.optString("authMethod", "browser"),
-                        quotaUnlimited = o.optBoolean("quotaUnlimited", false),
-                        localUsedSinceSyncBytes = o.optLong("localUsedSinceSyncBytes", 0L).coerceAtLeast(0L)
+                        quotaUnlimited = false,
+                        localUsedSinceSyncBytes = savedLocal
                     )
                 )
             }
@@ -619,6 +626,47 @@ object FirefoxVpnEngine {
         }
     }
 
+    private fun isLocalPortReachable(port: Int): Boolean {
+        if (port !in 1024..65535) return false
+        return try {
+            Socket().use { s ->
+                s.connect(InetSocketAddress("127.0.0.1", port), 180)
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun buildProtectedSocketFactory(vpnService: VpnService): javax.net.SocketFactory {
+        return object : javax.net.SocketFactory() {
+            private fun createProtectedUnconnected(): Socket = object : Socket() {
+                override fun connect(endpoint: java.net.SocketAddress?, timeout: Int) {
+                    try {
+                        if (!isBound) bind(InetSocketAddress(0))
+                    } catch (_: Throwable) {}
+                    try { vpnService.protect(this) } catch (_: Throwable) {}
+                    super.connect(endpoint, timeout)
+                }
+            }
+            override fun createSocket(): Socket = createProtectedUnconnected()
+            override fun createSocket(host: String, port: Int): Socket =
+                createProtectedUnconnected().apply { connect(InetSocketAddress(host, port), 8000) }
+            override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
+                createProtectedUnconnected().apply {
+                    bind(InetSocketAddress(localHost, localPort))
+                    connect(InetSocketAddress(host, port), 8000)
+                }
+            override fun createSocket(host: InetAddress, port: Int): Socket =
+                createProtectedUnconnected().apply { connect(InetSocketAddress(host, port), 8000) }
+            override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress, localPort: Int): Socket =
+                createProtectedUnconnected().apply {
+                    bind(InetSocketAddress(localAddress, localPort))
+                    connect(InetSocketAddress(address, port), 8000)
+                }
+        }
+    }
+
     private fun resolveEdgeIpCached(edgeHost: String, pinnedIp: String): String {
         val pin = pinnedIp.trim().removeSurrounding("[", "]")
         if (pin.isNotEmpty()) return pin
@@ -628,9 +676,10 @@ object FirefoxVpnEngine {
         dnsIpCache[clean]?.let { (cached, ts) ->
             if (now - ts < 300_000L && cached.isNotBlank()) return cached
         }
-        val resolved = DnsCleanResolver.resolveDohIp(clean)
-            ?: DnsCleanResolver.resolveSystemIp(clean)
-            ?: clean
+        val resolved = DnsCleanResolver.resolveSystemIp(clean)
+            ?.takeIf { !it.startsWith("10.") && !it.startsWith("127.") && it != "0.0.0.0" }
+            ?: DnsCleanResolver.resolveDohIp(clean)?.takeIf { !it.startsWith("10.") && !it.startsWith("127.") }
+            ?: if (clean.endsWith("fastly-masque.net", true)) FASTLY_FALLBACK_EDGE_IPS.first() else clean
         if (resolved.isNotBlank()) dnsIpCache[clean] = resolved to now
         return resolved
     }
@@ -639,7 +688,7 @@ object FirefoxVpnEngine {
         OkHttpClient.Builder().build()
     }
 
-    private fun buildControlClient(context: Context, customTimeoutSec: Long = 10L): OkHttpClient {
+    private fun buildControlClient(context: Context, customTimeoutSec: Long = 10L, bypassTunDirect: Boolean = false): OkHttpClient {
         val settings = getSettings(context)
         val cookieJar = object : CookieJar {
             override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
@@ -662,10 +711,27 @@ object FirefoxVpnEngine {
                 return out
             }
         }
-        val dohDns = object : Dns {
+        val customProxy = parseProxySpec(settings.customApiProxy)
+        val fxSocksReady = !bypassTunDirect && settings.useActiveVpnForApi && runningFlag.get() &&
+            activeLocalPort in 1024..65535 && currentBearerJwt.isNotBlank() && isLocalPortReachable(activeLocalPort)
+        val extSocksPort = if (!bypassTunDirect && settings.useActiveVpnForApi && !runningFlag.get() &&
+            (TunnelVpnService.isVpnActive || TunnelVpnService.isProxyOnlyActive)
+        ) CoreBridge.getActiveSocks5Port() else 0
+        val extSocksReady = extSocksPort in 1024..65535 && isLocalPortReachable(extSocksPort)
+        val usingSocksProxy = customProxy != null || fxSocksReady || extSocksReady
+
+        val smartDns = object : Dns {
             override fun lookup(hostname: String): List<InetAddress> {
+                // When routing through an active VPN TUN (not bypassing), System DNS goes cleanly through VPN
+                if (!bypassTunDirect && (TunnelVpnService.isVpnActive || usingSocksProxy)) {
+                    try {
+                        val sys = Dns.SYSTEM.lookup(hostname)
+                            .filterNot { it.hostAddress?.startsWith("10.10.34.") == true || it.isLoopbackAddress }
+                        if (sys.isNotEmpty()) return sys
+                    } catch (_: Throwable) {}
+                }
                 val dohIp = DnsCleanResolver.resolveDohIp(hostname)
-                if (!dohIp.isNullOrBlank()) {
+                if (!dohIp.isNullOrBlank() && !dohIp.startsWith("10.")) {
                     try { return listOf(InetAddress.getByName(dohIp)) } catch (_: Throwable) {}
                 }
                 return Dns.SYSTEM.lookup(hostname)
@@ -675,15 +741,18 @@ object FirefoxVpnEngine {
             .connectTimeout(customTimeoutSec, TimeUnit.SECONDS)
             .readTimeout(customTimeoutSec + 4L, TimeUnit.SECONDS)
             .cookieJar(cookieJar)
-            .dns(dohDns)
+            .dns(smartDns)
 
-        val customProxy = parseProxySpec(settings.customApiProxy)
         if (customProxy != null) {
             b.proxy(customProxy)
-        } else if (settings.useActiveVpnForApi && runningFlag.get() && activeLocalPort in 1024..65535 && currentBearerJwt.isNotBlank()) {
+        } else if (fxSocksReady) {
             b.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", activeLocalPort)))
-        } else if (settings.useActiveVpnForApi && !runningFlag.get() && (TunnelVpnService.isVpnActive || TunnelVpnService.isProxyOnlyActive)) {
-            b.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", CoreBridge.getActiveSocks5Port())))
+        } else if (extSocksReady) {
+            b.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", extSocksPort)))
+        } else if (bypassTunDirect) {
+            // During Firefox VPN startup (after TUN fd is created, before Libv2ray starts reading TUN),
+            // protect control sockets so Guardian API calls don't black-hole into the unstarted TUN!
+            activeVpnService?.let { svc -> b.socketFactory(buildProtectedSocketFactory(svc)) }
         }
         return b.build()
     }
@@ -1051,9 +1120,9 @@ object FirefoxVpnEngine {
         } catch (_: Throwable) { "" }
     }
 
-    fun refreshAccessToken(context: Context, acc: FxAccountRecord): FxAccountRecord? {
+    fun refreshAccessToken(context: Context, acc: FxAccountRecord, bypassTunDirect: Boolean = false): FxAccountRecord? {
         if (acc.refreshToken.isBlank()) return null
-        val client = buildControlClient(context)
+        val client = buildControlClient(context, bypassTunDirect = bypassTunDirect)
         for (cid in listOf(OAUTH_CLIENT_ID, LEGACY_CLIENT_ID)) {
             for (base in listOf(FXA_PRIMARY, FXA_SIBLING)) {
                 val url = "$base/token"
@@ -1108,7 +1177,12 @@ object FirefoxVpnEngine {
         } catch (_: Throwable) { false }
     }
 
-    fun fetchOrRenewProxyPass(context: Context, startAccount: FxAccountRecord, forceNew: Boolean = false): Pair<Boolean, String> {
+    fun fetchOrRenewProxyPass(
+        context: Context,
+        startAccount: FxAccountRecord,
+        forceNew: Boolean = false,
+        bypassTunDirect: Boolean = false
+    ): Pair<Boolean, String> {
         val isFa = AppTheme.isFa
         val nowSec = System.currentTimeMillis() / 1000L
         if (!forceNew && startAccount.proxyPassJwt.isNotBlank() && startAccount.proxyPassExpSec > nowSec + 60L) {
@@ -1118,13 +1192,13 @@ object FirefoxVpnEngine {
 
         var acc = startAccount
         if (acc.accessToken.isBlank() || acc.accessExpiresAtSec < nowSec + 60L) {
-            acc = refreshAccessToken(context, acc) ?: acc
+            acc = refreshAccessToken(context, acc, bypassTunDirect = bypassTunDirect) ?: acc
         }
         if (acc.accessToken.isBlank()) {
             return false to (if (isFa) "توکن دسترسی منقضی شده؛ دوباره وارد شوید" else "Access token expired; sign in again")
         }
 
-        val client = buildControlClient(context)
+        val client = buildControlClient(context, bypassTunDirect = bypassTunDirect)
         var triedRefresh = false
         var triedActivate = false
 
@@ -1187,30 +1261,40 @@ object FirefoxVpnEngine {
     }
 
     private fun applyQuotaHeadersToAccount(acc: FxAccountRecord, resp: okhttp3.Response): FxAccountRecord {
-        val unlimited = resp.header("X-Quota-Unlimited")?.equals("true", ignoreCase = true) == true
         val qLimitHdr = resp.header("X-Quota-Limit")?.trim()?.toLongOrNull()
         val qRemHdr = resp.header("X-Quota-Remaining")?.trim()?.toLongOrNull()
         val qResetHdr = resp.header("X-Quota-Reset")?.trim().orEmpty()
+        val hdrUnlimited = resp.header("X-Quota-Unlimited")?.equals("true", ignoreCase = true) == true
 
-        val newLimit = qLimitHdr ?: acc.quotaLimitBytes
-        val newRem = qRemHdr ?: acc.quotaRemainingBytes
-        val newReset = qResetHdr.ifBlank { acc.quotaResetAt }
+        AppLogger.log("FIREFOX-VPN Quota headers: limit=$qLimitHdr rem=$qRemHdr reset=$qResetHdr unlimHdr=$hdrUnlimited")
 
-        // Fastly aggregates usage to Guardian asynchronously (every few minutes).
-        // If Guardian reports a changed/lower remaining value or a reset cycle, snap cleanly to server truth;
-        // otherwise keep our live local delta so the quota gauge never jumps backwards while streaming!
-        val serverUpdated = (qRemHdr != null && qRemHdr != acc.quotaRemainingBytes) ||
+        // Never show misleading "Unlimited" on free-tier Firefox IP Protection accounts!
+        // Use Guardian's authoritative X-Quota-Limit/X-Quota-Remaining whenever returned;
+        // if Guardian omits numeric quota headers (or sends X-Quota-Unlimited during rollout),
+        // track transparently against the standard 50 GB monthly allowance minus real local usage.
+        val resolvedLimit = when {
+            qLimitHdr != null && qLimitHdr > 0L -> qLimitHdr
+            acc.quotaLimitBytes > 0L -> acc.quotaLimitBytes
+            else -> DEFAULT_FREE_QUOTA_BYTES
+        }
+        val serverUpdated = (qRemHdr != null && qRemHdr >= 0L && qRemHdr != acc.quotaRemainingBytes) ||
             (qResetHdr.isNotBlank() && qResetHdr != acc.quotaResetAt && acc.quotaResetAt.isNotBlank())
+
+        val newRem = when {
+            qRemHdr != null && qRemHdr >= 0L -> qRemHdr
+            acc.quotaRemainingBytes >= 0L -> acc.quotaRemainingBytes.coerceAtMost(resolvedLimit)
+            else -> resolvedLimit
+        }
+        val newReset = qResetHdr.ifBlank { acc.quotaResetAt }
         val newLocalDelta = when {
-            unlimited -> 0L
             serverUpdated -> 0L
-            qRemHdr != null && acc.quotaRemainingBytes < 0L -> 0L
+            qRemHdr != null && qRemHdr >= 0L && acc.quotaRemainingBytes < 0L -> 0L
             else -> acc.localUsedSinceSyncBytes
         }
 
         return acc.copy(
-            quotaUnlimited = unlimited,
-            quotaLimitBytes = newLimit,
+            quotaUnlimited = false,
+            quotaLimitBytes = resolvedLimit,
             quotaRemainingBytes = newRem,
             quotaResetAt = newReset,
             localUsedSinceSyncBytes = newLocalDelta
@@ -1219,7 +1303,7 @@ object FirefoxVpnEngine {
 
     /**
      * Official Mozilla Guardian lightweight quota sync: HEAD /api/v1/fpn/token
-     * (from Mozilla GuardianClient.sys.mjs fetchProxyUsage) without rotating the JWT.
+     * (falls back to GET /api/v1/fpn/token and /api/v1/fpn/status if HEAD omits quota headers).
      */
     fun fetchProxyUsage(context: Context, targetAccount: FxAccountRecord? = getActiveAccount()): Pair<Boolean, String> {
         val startAcc = targetAccount ?: return false to "No account"
@@ -1257,14 +1341,13 @@ object FirefoxVpnEngine {
                         return true to "Quota exhausted"
                     }
                     if (resp.isSuccessful) {
-                        val hasQuotaHdr = resp.header("X-Quota-Limit") != null ||
-                            resp.header("X-Quota-Remaining") != null ||
-                            resp.header("X-Quota-Unlimited") != null
-                        val updated = if (hasQuotaHdr) {
+                        val hasNumericHdr = resp.header("X-Quota-Limit")?.toLongOrNull() != null ||
+                            resp.header("X-Quota-Remaining")?.toLongOrNull() != null
+                        val updated = if (hasNumericHdr) {
                             applyQuotaHeadersToAccount(acc, resp)
                         } else {
-                            // Fallback to /api/v1/fpn/status entitlement info if HEAD omitted headers
-                            fetchEntitlementFallback(client, acc)
+                            // Try GET /api/v1/fpn/token first (Guardian often attaches X-Quota-* on GET only), then /status
+                            fetchQuotaViaGetOrStatus(client, acc)
                         }
                         upsertAccount(context, updated)
                         postToMain { quotaLastSyncedAtMs = System.currentTimeMillis() }
@@ -1279,6 +1362,37 @@ object FirefoxVpnEngine {
         return false to "Usage sync failed"
     }
 
+    private fun fetchQuotaViaGetOrStatus(client: OkHttpClient, acc: FxAccountRecord): FxAccountRecord {
+        try {
+            val req = Request.Builder().url("$GUARDIAN_BASE/api/v1/fpn/token").get()
+                .header("Authorization", "Bearer ${acc.accessToken}")
+                .header("User-Agent", UA_GUARDIAN)
+                .header("Accept", "application/json")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string().orEmpty()
+                    val jwt = try { JSONObject(body).optString("token", "").trim() } catch (_: Throwable) { "" }
+                    val nowSec = System.currentTimeMillis() / 1000L
+                    val withHdrs = applyQuotaHeadersToAccount(acc, resp).let { u ->
+                        if (jwt.isNotEmpty()) {
+                            val expSec = decodeJwtExp(jwt).takeIf { it > 0L } ?: (nowSec + 600L)
+                            currentBearerJwt = jwt
+                            u.copy(proxyPassJwt = jwt, proxyPassExpSec = expSec)
+                        } else u
+                    }
+                    if (resp.header("X-Quota-Limit")?.toLongOrNull() != null ||
+                        resp.header("X-Quota-Remaining")?.toLongOrNull() != null
+                    ) {
+                        return withHdrs
+                    }
+                    return fetchEntitlementFallback(client, withHdrs)
+                }
+            }
+        } catch (_: Throwable) {}
+        return fetchEntitlementFallback(client, acc)
+    }
+
     private fun fetchEntitlementFallback(client: OkHttpClient, acc: FxAccountRecord): FxAccountRecord {
         return try {
             val req = Request.Builder().url("$GUARDIAN_BASE/api/v1/fpn/status").get()
@@ -1289,15 +1403,33 @@ object FirefoxVpnEngine {
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return acc
                 val j = JSONObject(resp.body?.string().orEmpty())
-                val limited = j.optBoolean("limited_bandwidth", true)
-                val maxBytes = j.optString("maxBytes", "").toLongOrNull() ?: acc.quotaLimitBytes
+                fun readLongField(vararg keys: String): Long? {
+                    for (k in keys) {
+                        if (!j.has(k) || j.isNull(k)) continue
+                        val num = j.optLong(k, -1L)
+                        if (num >= 0L) return num
+                        j.optString(k, "").trim().toLongOrNull()?.takeIf { it >= 0L }?.let { return it }
+                    }
+                    return null
+                }
+                val maxBytes = readLongField("maxBytes", "max_bytes", "quota_limit", "bandwidth_limit")
+                    ?.takeIf { it > 0L }
+                    ?: acc.quotaLimitBytes.takeIf { it > 0L }
+                    ?: DEFAULT_FREE_QUOTA_BYTES
+                val remBytes = readLongField("remainingBytes", "remaining_bytes", "remaining", "quota_remaining")
+                    ?: readLongField("usedBytes", "used_bytes", "used")?.let { (maxBytes - it).coerceAtLeast(0L) }
+                    ?: acc.quotaRemainingBytes.takeIf { it >= 0L }
+                    ?: maxBytes
                 acc.copy(
-                    quotaUnlimited = !limited,
-                    quotaLimitBytes = if (maxBytes > 0L) maxBytes else acc.quotaLimitBytes
+                    quotaUnlimited = false,
+                    quotaLimitBytes = maxBytes,
+                    quotaRemainingBytes = remBytes.coerceAtMost(maxBytes)
                 )
             }
         } catch (_: Throwable) {
-            acc
+            val lim = acc.quotaLimitBytes.takeIf { it > 0L } ?: DEFAULT_FREE_QUOTA_BYTES
+            val rem = acc.quotaRemainingBytes.takeIf { it >= 0L } ?: lim
+            acc.copy(quotaUnlimited = false, quotaLimitBytes = lim, quotaRemainingBytes = rem)
         }
     }
 
@@ -1435,11 +1567,62 @@ object FirefoxVpnEngine {
         return "firefoxvpn://${node.countryCode}@${node.host}:${node.port}?${params.joinToString("&")}#$remark"
     }
 
-    fun measureEdgePing(cfg: ParsedConfig, timeoutMs: Int = 2200): Long {
+    /**
+     * Called right before switching from an existing active VPN to Firefox VPN so we can refresh
+     * Mozilla's 10-minute Guardian ProxyPass JWT while the previous VPN is still up (prevents HTTP 451).
+     */
+    fun preWarmProxyPassIfNeeded(context: Context) {
+        init(context)
+        val acc = getActiveAccount() ?: return
+        val nowSec = System.currentTimeMillis() / 1000L
+        if (acc.proxyPassJwt.isNotBlank() && acc.proxyPassExpSec > nowSec + 120L) return
+        try {
+            fetchOrRenewProxyPass(context, acc, forceNew = true, bypassTunDirect = false)
+        } catch (_: Throwable) {}
+    }
+
+    fun measureEdgePing(cfg: ParsedConfig, timeoutMs: Int = 2600): Long {
         val edgeHost = cfg.server.trim().ifBlank { "p.m1.fastly-masque.net" }
         val edgePort = cfg.port.takeIf { it in 1..65535 } ?: 2499
-        val dialTarget = resolveEdgeIpCached(edgeHost, cfg.host)
-        return CoreBridge.measureTlsH2Ping(dialTarget, edgePort, edgeHost, timeoutMs)
+        val pinnedIp = cfg.host.trim().ifBlank { getSettings().pinnedEdgeIp }
+        val dialIp = resolveEdgeIpCached(edgeHost, pinnedIp)
+        val userFrag = if (cfg.allowInsecure && getSettings().tlsFragmentMode == "off") "sni" else getSettings().tlsFragmentMode
+        val modesToTry = if (userFrag == "off") listOf("off", "sni") else listOf(userFrag)
+        val perAttemptTimeout = timeoutMs.coerceIn(1400, 3500)
+        for (frag in modesToTry) {
+            var ssl: SSLSocket? = null
+            try {
+                val startNs = System.nanoTime()
+                val (sock, _) = openSingleEdgeTlsAttempt(
+                    dialIp = dialIp,
+                    edgeHost = edgeHost,
+                    edgePort = edgePort,
+                    fragMode = frag,
+                    wantH2 = true,
+                    timeoutMs = perAttemptTimeout
+                )
+                ssl = sock
+                return ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
+            } catch (_: Throwable) {
+            } finally {
+                try { ssl?.close() } catch (_: Throwable) {}
+            }
+        }
+        // Final fallback: direct TCP RTT if TLS handshake timed out under heavy throttling
+        var raw: Socket? = null
+        return try {
+            val startNs = System.nanoTime()
+            raw = Socket()
+            raw.tcpNoDelay = true
+            try { raw.bind(InetSocketAddress(0)) } catch (_: Throwable) {}
+            activeVpnService?.let { svc -> try { svc.protect(raw) } catch (_: Throwable) {} }
+            raw.connect(InetSocketAddress(InetAddress.getByName(dialIp), edgePort), perAttemptTimeout)
+            ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
+        } catch (_: Throwable) {
+            -1L
+        } finally {
+            try { raw?.close() } catch (_: Throwable) {}
+        }
     }
 
     // ==================== Fastly TLS + GlobalSign Root E46/R46 Trust ====================
@@ -1702,59 +1885,97 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
         }
     }
 
-    private fun openProtectedEdgeTlsSocket(
+    private fun openSingleEdgeTlsAttempt(
+        dialIp: String,
         edgeHost: String,
         edgePort: Int,
-        pinnedIp: String,
         fragMode: String,
         wantH2: Boolean,
-        timeoutMs: Int = 7500
+        timeoutMs: Int
     ): Pair<SSLSocket, String> {
-        val dialIp = resolveEdgeIpCached(edgeHost, pinnedIp)
         val raw = Socket()
         raw.tcpNoDelay = true
         try {
             raw.receiveBufferSize = 512 * 1024
             raw.sendBufferSize = 512 * 1024
         } catch (_: Throwable) {}
+        try { raw.bind(InetSocketAddress(0)) } catch (_: Throwable) {}
         activeVpnService?.let { svc -> try { svc.protect(raw) } catch (_: Throwable) {} }
-        raw.connect(InetSocketAddress(InetAddress.getByName(dialIp), edgePort), timeoutMs)
-        raw.soTimeout = 0
+        try {
+            raw.connect(InetSocketAddress(InetAddress.getByName(dialIp), edgePort), timeoutMs)
+            raw.soTimeout = 0
 
-        val wrappedBase = if (fragMode == "first-byte" || fragMode == "sni") {
-            object : Socket() {
-                override fun getInputStream() = raw.getInputStream()
-                override fun getOutputStream() = TlsClientHelloFragmenter(raw.getOutputStream(), fragMode)
-                override fun close() = raw.close()
-                override fun isConnected() = raw.isConnected
-                override fun isClosed() = raw.isClosed
-                override fun getInetAddress() = raw.inetAddress
-                override fun getPort() = raw.port
-                override fun getLocalAddress() = raw.localAddress
-                override fun getLocalPort() = raw.localPort
-                override fun getRemoteSocketAddress() = raw.remoteSocketAddress
-                override fun getLocalSocketAddress() = raw.localSocketAddress
-                override fun setSoTimeout(t: Int) { raw.soTimeout = t }
-                override fun getSoTimeout() = raw.soTimeout
-                override fun setTcpNoDelay(on: Boolean) { raw.tcpNoDelay = on }
-                override fun getTcpNoDelay() = raw.tcpNoDelay
+            val wrappedBase = if (fragMode == "first-byte" || fragMode == "sni") {
+                object : Socket() {
+                    override fun getInputStream() = raw.getInputStream()
+                    override fun getOutputStream() = TlsClientHelloFragmenter(raw.getOutputStream(), fragMode)
+                    override fun close() = raw.close()
+                    override fun isConnected() = raw.isConnected
+                    override fun isClosed() = raw.isClosed
+                    override fun getInetAddress() = raw.inetAddress
+                    override fun getPort() = raw.port
+                    override fun getLocalAddress() = raw.localAddress
+                    override fun getLocalPort() = raw.localPort
+                    override fun getRemoteSocketAddress() = raw.remoteSocketAddress
+                    override fun getLocalSocketAddress() = raw.localSocketAddress
+                    override fun setSoTimeout(t: Int) { raw.soTimeout = t }
+                    override fun getSoTimeout() = raw.soTimeout
+                    override fun setTcpNoDelay(on: Boolean) { raw.tcpNoDelay = on }
+                    override fun getTcpNoDelay() = raw.tcpNoDelay
+                }
+            } else raw
+
+            val factory = buildFastlyEdgeSslContext(edgeHost).socketFactory as SSLSocketFactory
+            val ssl = factory.createSocket(wrappedBase, edgeHost, edgePort, true) as SSLSocket
+            val params = ssl.sslParameters
+            params.endpointIdentificationAlgorithm = "HTTPS"
+            params.applicationProtocols = if (wantH2) arrayOf("h2", "http/1.1") else arrayOf("http/1.1")
+            try { params.serverNames = listOf(SNIHostName(edgeHost)) } catch (_: Throwable) {}
+            ssl.sslParameters = params
+            ssl.soTimeout = timeoutMs
+            ssl.startHandshake()
+            ssl.soTimeout = 0
+            val alpn = try {
+                if (Build.VERSION.SDK_INT >= 29) ssl.applicationProtocol.orEmpty() else ""
+            } catch (_: Throwable) { "" }
+            return ssl to alpn
+        } catch (e: Throwable) {
+            try { raw.close() } catch (_: Throwable) {}
+            throw e
+        }
+    }
+
+    private fun openProtectedEdgeTlsSocket(
+        edgeHost: String,
+        edgePort: Int,
+        pinnedIp: String,
+        fragMode: String,
+        wantH2: Boolean,
+        timeoutMs: Int = 5500
+    ): Pair<SSLSocket, String> {
+        val primaryIp = resolveEdgeIpCached(edgeHost, pinnedIp)
+        val perAttempt = timeoutMs.coerceIn(2500, 5500)
+        // Fast deterministic 3-step fallback (never stalls 45s!):
+        // 1) primaryIp with user fragMode
+        // 2) primaryIp with SNI fragment (if user had fragMode == "off")
+        // 3) verified Fastly Anycast IP with SNI fragment (only if no pinned IP)
+        val attempts = buildList {
+            add(primaryIp to fragMode)
+            if (fragMode == "off") add(primaryIp to "sni")
+            if (pinnedIp.isBlank() && edgeHost.endsWith("fastly-masque.net", true)) {
+                val fb = FASTLY_FALLBACK_EDGE_IPS.firstOrNull { it != primaryIp }
+                if (fb != null) add(fb to (if (fragMode == "off") "sni" else fragMode))
             }
-        } else raw
-
-        val factory = buildFastlyEdgeSslContext(edgeHost).socketFactory as SSLSocketFactory
-        val ssl = factory.createSocket(wrappedBase, edgeHost, edgePort, true) as SSLSocket
-        val params = ssl.sslParameters
-        params.endpointIdentificationAlgorithm = "HTTPS"
-        params.applicationProtocols = if (wantH2) arrayOf("h2", "http/1.1") else arrayOf("http/1.1")
-        try { params.serverNames = listOf(SNIHostName(edgeHost)) } catch (_: Throwable) {}
-        ssl.sslParameters = params
-        ssl.soTimeout = timeoutMs
-        ssl.startHandshake()
-        ssl.soTimeout = 0
-        val alpn = try {
-            if (Build.VERSION.SDK_INT >= 29) ssl.applicationProtocol.orEmpty() else ""
-        } catch (_: Throwable) { "" }
-        return ssl to alpn
+        }
+        var lastEx: Throwable? = null
+        for ((ip, fm) in attempts) {
+            try {
+                return openSingleEdgeTlsAttempt(ip, edgeHost, edgePort, fm, wantH2, perAttempt)
+            } catch (e: Throwable) {
+                lastEx = e
+            }
+        }
+        throw lastEx ?: java.io.IOException("Fastly edge TLS connect failed for $edgeHost:$edgePort")
     }
 
     // ==================== High-Speed Non-Blocking RFC 7540 HTTP/2 CONNECT ====================
@@ -1941,6 +2162,15 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
             val got = try { stream.connectLatch.await(timeoutMs, TimeUnit.MILLISECONDS) } catch (_: Throwable) { false }
             if (!got || stream.statusCode !in 200..299) {
                 AppLogger.log("FIREFOX-VPN H2: CONNECT $authority rejected (status=${stream.statusCode}, timeout=${!got})")
+                if (stream.statusCode == 407 || stream.statusCode == 401) {
+                    val ctxRef = appContext
+                    val actAcc = getActiveAccount()
+                    if (ctxRef != null && actAcc != null) {
+                        workerExecutor.execute {
+                            try { fetchOrRenewProxyPass(ctxRef, actAcc, forceNew = true) } catch (_: Throwable) {}
+                        }
+                    }
+                }
                 closeStream(stream, sendRst = true)
                 return null
             }
@@ -2235,9 +2465,13 @@ emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
             return 0
         }
 
-        val (passOk, passMsg) = fetchOrRenewProxyPass(ctx, acc, forceNew = false)
+        val (passOk, passMsg) = fetchOrRenewProxyPass(ctx, acc, forceNew = false, bypassTunDirect = true)
         if (runSeq.get() != mySeq) return 0
-        if (!passOk || currentBearerJwt.isBlank()) {
+        val nowSecCheck = System.currentTimeMillis() / 1000L
+        if ((!passOk || currentBearerJwt.isBlank()) && acc.proxyPassJwt.isNotBlank() && acc.proxyPassExpSec > nowSecCheck + 5L) {
+            currentBearerJwt = acc.proxyPassJwt
+            AppLogger.log("FIREFOX-VPN: Using cached ProxyPass JWT (Guardian renewal fallback: $passMsg)")
+        } else if (!passOk || currentBearerJwt.isBlank()) {
             lastError = passMsg
             AppLogger.log("FIREFOX-VPN ERROR: $passMsg")
             return 0

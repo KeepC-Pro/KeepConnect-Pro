@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -86,14 +87,16 @@ fun FirefoxVpnDialog(
     val scope = rememberCoroutineScope()
 
     val fxOrange = Color(0xFFFF7139)
-    val fxCoral = Color(0xFFFF4F5E)
-    val fxViolet = Color(0xFF9059FF)
-    val fxAmber = Color(0xFFFFBD4F)
-    val fxAccent = Color(0xFF2DD4BF)
-    val fxGreen = Color(0xFF4ADE80)
-    val fxHeroBg = if (isLight) Color(0xFFF6F4FF) else Color(0xFF141220)
-    val fxCardBg = if (isLight) Color(0xFFFFFFFF) else Color(0xFF15171F)
-    val fxCardBorder = if (isLight) Color(0xFFE2E8F0) else Color(0xFF262A38)
+    val fxFlameDeep = Color(0xFFEA580C)
+    val fxBlue = Color(0xFF0060DF)
+    val fxSky = Color(0xFF0EA5E9)
+    val fxAmber = Color(0xFFFFB020)
+    val fxAccent = Color(0xFF14B8A6)
+    val fxGreen = Color(0xFF22C55E)
+    val fxDanger = Color(0xFFEF4444)
+    val fxHeroBg = if (isLight) Color(0xFFF0F6FF) else Color(0xFF0B1320)
+    val fxCardBg = if (isLight) Color(0xFFFFFFFF) else Color(0xFF101928)
+    val fxCardBorder = if (isLight) Color(0xFFD6E3F0) else Color(0xFF1E304A)
 
     // Reactive Compose state for active account & live traffic
     val activeAccount = FirefoxVpnEngine.accountsState.firstOrNull { it.id == FirefoxVpnEngine.activeAccountIdState }
@@ -262,24 +265,32 @@ fun FirefoxVpnDialog(
         unfocusedBorderColor = fxCardBorder
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "fxPulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
-        label = "pulseAlpha"
-    )
-    val spinAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
-        label = "syncSpin"
-    )
+    val isVisibleAnim = KpcToast.isAppVisible
+    val pulseAlpha: Float
+    val spinAngle: Float
+    if (isVisibleAnim) {
+        val infiniteTransition = rememberInfiniteTransition(label = "fxPulse")
+        pulseAlpha = infiniteTransition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
+            label = "pulseAlpha"
+        ).value
+        spinAngle = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
+            label = "syncSpin"
+        ).value
+    } else {
+        pulseAlpha = 0.9f
+        spinAngle = 0f
+    }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = AppTheme.PureBlack) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Subtle Firefox Ambient Top Glow Backdrop
+                // Clean Firefox Ocean-Blue & Flame-Orange Top Glow Backdrop (Zero Pink/Purple)
                 if (!isLight) {
                     Box(
                         modifier = Modifier
@@ -288,8 +299,8 @@ fun FirefoxVpnDialog(
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        fxViolet.copy(alpha = 0.22f),
-                                        fxOrange.copy(alpha = 0.08f),
+                                        fxBlue.copy(alpha = 0.24f),
+                                        fxOrange.copy(alpha = 0.09f),
                                         Color.Transparent
                                     )
                                 )
@@ -312,39 +323,23 @@ fun FirefoxVpnDialog(
                             horizontalArrangement = Arrangement.spacedBy(11.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            // Glowing Firefox Shield Emblem
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(44.dp)) {
+                            // Official Firefox Fox-Wrapping-Globe Vector Emblem
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(46.dp)) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val rad = (size.minDimension * 0.56f).coerceAtLeast(1f)
                                     drawCircle(
                                         brush = Brush.radialGradient(
                                             colors = listOf(
-                                                fxOrange.copy(alpha = 0.40f),
-                                                fxViolet.copy(alpha = 0.14f),
+                                                fxOrange.copy(alpha = 0.34f),
+                                                fxBlue.copy(alpha = 0.16f),
                                                 Color.Transparent
-                                            )
+                                            ),
+                                            radius = rad
                                         ),
-                                        radius = size.minDimension * 0.54f
+                                        radius = rad
                                     )
                                 }
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(fxViolet, fxCoral, fxOrange)
-                                            )
-                                        )
-                                        .border(1.dp, fxAmber.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Shield,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                }
+                                FirefoxOfficialLogo(modifier = Modifier.size(40.dp))
                                 if (isEngineRunning) {
                                     Box(
                                         modifier = Modifier
@@ -439,7 +434,7 @@ fun FirefoxVpnDialog(
                                 Triple(2, Icons.Rounded.Tune, if (isFa) "هسته و DPI" else "Core & DPI")
                             ).forEach { (tabId, tabIcon, tabLabel) ->
                                 val sel = activeTab == tabId
-                                val tabBg = if (sel) Brush.horizontalGradient(listOf(fxViolet.copy(alpha = 0.85f), fxOrange.copy(alpha = 0.90f)))
+                                val tabBg = if (sel) Brush.horizontalGradient(listOf(fxBlue, fxOrange))
                                 else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
                                 Box(
                                     contentAlignment = Alignment.Center,
@@ -541,8 +536,8 @@ fun FirefoxVpnDialog(
                                 border = BorderStroke(
                                     1.dp,
                                     Brush.linearGradient(
-                                        if (activeAccount != null) listOf(fxViolet.copy(alpha = 0.65f), fxOrange.copy(alpha = 0.65f), fxAccent.copy(alpha = 0.5f))
-                                        else listOf(fxOrange.copy(alpha = 0.75f), fxCoral.copy(alpha = 0.55f))
+                                        if (activeAccount != null) listOf(fxBlue.copy(alpha = 0.72f), fxSky.copy(alpha = 0.55f), fxOrange.copy(alpha = 0.68f))
+                                        else listOf(fxOrange.copy(alpha = 0.75f), fxAmber.copy(alpha = 0.55f))
                                     )
                                 ),
                                 modifier = Modifier.fillMaxWidth()
@@ -584,22 +579,20 @@ fun FirefoxVpnDialog(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(9.dp))
-                                                .background(Brush.horizontalGradient(listOf(fxViolet, fxOrange)))
+                                                .background(Brush.horizontalGradient(listOf(fxBlue, fxOrange)))
                                                 .padding(horizontal = 12.dp, vertical = 7.dp)
                                         ) {
                                             Text(if (isFa) "ورود ›" else "Sign In ›", color = Color.White, fontSize = 10.8.sp, fontWeight = FontWeight.ExtraBold)
                                         }
                                     }
                                 } else {
-                                    val effRem = activeAccount.effectiveRemainingBytes
-                                    val limit = activeAccount.quotaLimitBytes
-                                    val effUsed = activeAccount.effectiveUsedBytes
-                                    val hasFiniteQuota = !activeAccount.quotaUnlimited && limit > 0L && effRem >= 0L
-                                    val targetFrac = when {
-                                        activeAccount.quotaUnlimited -> 1f
-                                        hasFiniteQuota -> (effRem.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
-                                        else -> 1f
+                                    val limit = if (activeAccount.quotaLimitBytes > 0L) activeAccount.quotaLimitBytes else FirefoxVpnEngine.DEFAULT_FREE_QUOTA_BYTES
+                                    val effRem = when {
+                                        activeAccount.effectiveRemainingBytes >= 0L -> activeAccount.effectiveRemainingBytes.coerceAtMost(limit)
+                                        else -> (limit - activeAccount.localUsedSinceSyncBytes.coerceAtLeast(0L)).coerceAtLeast(0L)
                                     }
+                                    val effUsed = (limit - effRem).coerceAtLeast(0L)
+                                    val targetFrac = (effRem.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
                                     val animatedSweep by animateFloatAsState(
                                         targetValue = targetFrac * 270f,
                                         animationSpec = tween(550),
@@ -621,7 +614,7 @@ fun FirefoxVpnDialog(
                                                 val topLeft = Offset(strokeW / 2f, strokeW / 2f)
                                                 // Track arc (270 degrees)
                                                 drawArc(
-                                                    color = Color(0xFF282B3A),
+                                                    color = Color(0xFF1E2D44),
                                                     startAngle = 135f,
                                                     sweepAngle = 270f,
                                                     useCenter = false,
@@ -629,11 +622,10 @@ fun FirefoxVpnDialog(
                                                     size = arcSize,
                                                     style = Stroke(width = strokeW, cap = StrokeCap.Round)
                                                 )
-                                                // Progress arc with vibrant gradient
+                                                // Progress arc with Firefox Ocean-Blue -> Teal -> Flame-Orange gradient
                                                 val arcColors = when {
-                                                    activeAccount.quotaUnlimited -> listOf(fxViolet, fxAccent, fxGreen)
-                                                    targetFrac > 0.25f -> listOf(fxViolet, fxOrange, fxAccent)
-                                                    else -> listOf(fxCoral, fxOrange, fxAmber)
+                                                    targetFrac > 0.25f -> listOf(fxBlue, fxSky, fxAccent, fxOrange)
+                                                    else -> listOf(fxDanger, fxFlameDeep, fxAmber)
                                                 }
                                                 drawArc(
                                                     brush = Brush.sweepGradient(arcColors),
@@ -647,9 +639,9 @@ fun FirefoxVpnDialog(
                                             }
                                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                 Text(
-                                                    text = if (activeAccount.quotaUnlimited || !hasFiniteQuota) "∞" else "$pctInt%",
-                                                    color = if (targetFrac > 0.2f) Color.White else fxCoral,
-                                                    fontSize = if (activeAccount.quotaUnlimited || !hasFiniteQuota) 20.sp else 14.5.sp,
+                                                    text = "$pctInt%",
+                                                    color = if (targetFrac > 0.2f) Color.White else fxDanger,
+                                                    fontSize = 14.5.sp,
                                                     fontWeight = FontWeight.Black,
                                                     fontFamily = FontFamily.Monospace
                                                 )
@@ -674,7 +666,7 @@ fun FirefoxVpnDialog(
                                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                                     modifier = Modifier.weight(1f)
                                                 ) {
-                                                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(if (isEngineRunning) fxGreen else fxAccent))
+                                                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(if (isEngineRunning) fxGreen else fxSky))
                                                     Text(
                                                         text = activeAccount.email,
                                                         color = AppTheme.GrayLight,
@@ -684,11 +676,11 @@ fun FirefoxVpnDialog(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
-                                                // Live Sync Quota Button (HEAD /api/v1/fpn/token)
+                                                // Live Sync Quota Button
                                                 Surface(
-                                                    color = fxViolet.copy(alpha = 0.18f),
+                                                    color = fxBlue.copy(alpha = 0.22f),
                                                     shape = RoundedCornerShape(7.dp),
-                                                    border = BorderStroke(0.75.dp, fxViolet.copy(alpha = 0.55f)),
+                                                    border = BorderStroke(0.75.dp, fxSky.copy(alpha = 0.55f)),
                                                     modifier = Modifier.clickable(enabled = !isSyncingQuota) {
                                                         isSyncingQuota = true
                                                         scope.launch {
@@ -727,19 +719,12 @@ fun FirefoxVpnDialog(
                                                 }
                                             }
 
-                                            // Remaining / Limit Readout
-                                            val quotaMain = when {
-                                                activeAccount.quotaUnlimited ->
-                                                    if (isFa) "نامحدود (حساب رایگان فعال)" else "Unlimited (Active Plan)"
-                                                hasFiniteQuota ->
-                                                    "${TunnelVpnService.formatBytes(effRem)} / ${TunnelVpnService.formatBytes(limit)}"
-                                                else ->
-                                                    if (isFa) "آماده اتصال • بدون محدودیت ثبت‌شده" else "Ready • Free Tier Active"
-                                            }
+                                            // Remaining / Limit Readout (always finite GB, never misleading Unlimited)
+                                            val quotaMain = "${TunnelVpnService.formatBytes(effRem)} / ${TunnelVpnService.formatBytes(limit)}"
                                             Text(
                                                 text = quotaMain,
-                                                color = if (hasFiniteQuota && targetFrac < 0.15f) fxCoral else fxAccent,
-                                                fontSize = 11.2.sp,
+                                                color = if (targetFrac < 0.15f) fxDanger else fxSky,
+                                                fontSize = 11.4.sp,
                                                 fontWeight = FontWeight.Black,
                                                 fontFamily = FontFamily.Monospace
                                             )
@@ -750,9 +735,8 @@ fun FirefoxVpnDialog(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                val totalUsedDisplay = if (hasFiniteQuota) effUsed else (liveSessionRx + liveSessionTx + activeAccount.localUsedSinceSyncBytes)
                                                 FxMiniStatChip(
-                                                    label = if (isFa) "مصرف: ${TunnelVpnService.formatBytes(totalUsedDisplay)}" else "Used: ${TunnelVpnService.formatBytes(totalUsedDisplay)}",
+                                                    label = if (isFa) "مصرف: ${TunnelVpnService.formatBytes(effUsed)}" else "Used: ${TunnelVpnService.formatBytes(effUsed)}",
                                                     tint = fxOrange
                                                 )
                                                 if (isEngineRunning || liveSessionRx > 0L || liveSessionTx > 0L) {
@@ -764,7 +748,7 @@ fun FirefoxVpnDialog(
                                                 if (resetLabel.isNotEmpty()) {
                                                     FxMiniStatChip(
                                                         label = if (isFa) "ریست: $resetLabel" else "Reset: $resetLabel",
-                                                        tint = fxViolet
+                                                        tint = fxSky
                                                     )
                                                 }
                                             }
@@ -854,33 +838,83 @@ fun FirefoxVpnDialog(
                                 }
                             }
 
-                            // Sleek Region Filter Chips
+                            // Sleek Region Filter Chips + Add All Action Button
                             Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val euCount = allServers.count { it.regionGroup == "EU" }
-                                val amCount = allServers.count { it.regionGroup == "AM" }
-                                val apCount = allServers.count { it.regionGroup == "AP" }
-                                listOf(
-                                    "ALL" to (if (isFa) "همه (${allServers.size})" else "All (${allServers.size})"),
-                                    "EU" to (if (isFa) "اروپا ($euCount)" else "Europe ($euCount)"),
-                                    "AM" to (if (isFa) "آمریکا ($amCount)" else "Americas ($amCount)"),
-                                    "AP" to (if (isFa) "آسیا-اقیانوسیه ($apCount)" else "Asia-Pacific ($apCount)")
-                                ).forEach { (rKey, rLabel) ->
-                                    val sel = regionFilter == rKey
-                                    Surface(
-                                        color = if (sel) fxOrange.copy(alpha = 0.20f) else fxCardBg,
-                                        shape = RoundedCornerShape(20.dp),
-                                        border = BorderStroke(0.85.dp, if (sel) fxOrange else fxCardBorder),
-                                        modifier = Modifier.clickable { regionFilter = rKey }
+                                Row(
+                                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    val euCount = allServers.count { it.regionGroup == "EU" }
+                                    val amCount = allServers.count { it.regionGroup == "AM" }
+                                    val apCount = allServers.count { it.regionGroup == "AP" }
+                                    listOf(
+                                        "ALL" to (if (isFa) "همه (${allServers.size})" else "All (${allServers.size})"),
+                                        "EU" to (if (isFa) "اروپا ($euCount)" else "Europe ($euCount)"),
+                                        "AM" to (if (isFa) "آمریکا ($amCount)" else "Americas ($amCount)"),
+                                        "AP" to (if (isFa) "آسیا-اقیانوسیه ($apCount)" else "Asia-Pacific ($apCount)")
+                                    ).forEach { (rKey, rLabel) ->
+                                        val sel = regionFilter == rKey
+                                        Surface(
+                                            color = if (sel) fxOrange.copy(alpha = 0.20f) else fxCardBg,
+                                            shape = RoundedCornerShape(20.dp),
+                                            border = BorderStroke(0.85.dp, if (sel) fxOrange else fxCardBorder),
+                                            modifier = Modifier.clickable { regionFilter = rKey }
+                                        ) {
+                                            Text(
+                                                text = rLabel,
+                                                color = if (sel) fxAmber else AppTheme.GrayMuted,
+                                                fontSize = 9.8.sp,
+                                                fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Add All Visible Servers Button
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(Brush.horizontalGradient(listOf(fxBlue, fxOrange)))
+                                        .clickable(enabled = filteredServers.isNotEmpty()) {
+                                            var newlyAdded = 0
+                                            filteredServers.forEach { fx ->
+                                                val hk = "${fx.host.lowercase()}:${fx.port}"
+                                                if (addedServerKeys[hk] != true) {
+                                                    onImportNode(buildServerNode(fx), false)
+                                                    addedServerKeys[hk] = true
+                                                    newlyAdded++
+                                                }
+                                            }
+                                            if (newlyAdded == 0) {
+                                                // Re-sync existing configs with current settings (pinned IP / transport)
+                                                filteredServers.forEach { fx ->
+                                                    onImportNode(buildServerNode(fx), false)
+                                                }
+                                            }
+                                            val countMsg = if (newlyAdded > 0) newlyAdded else filteredServers.size
+                                            triggerActionVisual(
+                                                "fx_add_all",
+                                                if (isFa) "✓ $countMsg سرور فایرفاکس به لیست اصلی اضافه شد" else "✓ Added $countMsg Firefox servers"
+                                            )
+                                        }
+                                        .padding(horizontal = 11.dp, vertical = 5.5.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
+                                        Icon(Icons.Rounded.LibraryAdd, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
                                         Text(
-                                            text = rLabel,
-                                            color = if (sel) fxAmber else AppTheme.GrayMuted,
-                                            fontSize = 9.8.sp,
-                                            fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                                            text = if (isFa) "افزودن همه" else "Add All",
+                                            color = Color.White,
+                                            fontSize = 9.6.sp,
+                                            fontWeight = FontWeight.ExtraBold
                                         )
                                     }
                                 }
@@ -943,7 +977,7 @@ fun FirefoxVpnDialog(
                                     val popTag = fx.cityCode.takeIf { it.isNotBlank() && !it.equals(fx.countryCode, true) && !fx.isRecommended }.orEmpty()
 
                                     Surface(
-                                        color = if (fx.isRecommended && !isLight) Color(0xFF1A1526) else fxCardBg,
+                                        color = if (fx.isRecommended && !isLight) Color(0xFF0E1D33) else fxCardBg,
                                         shape = RoundedCornerShape(14.dp),
                                         border = BorderStroke(if (isConnectedHere || fx.isRecommended) 1.15.dp else 0.85.dp, cardBorder),
                                         modifier = Modifier.fillMaxWidth()
@@ -969,12 +1003,12 @@ fun FirefoxVpnDialog(
                                                             .size(40.dp)
                                                             .clip(RoundedCornerShape(11.dp))
                                                             .background(
-                                                                if (fx.isRecommended) Brush.linearGradient(listOf(fxViolet.copy(alpha = 0.35f), fxOrange.copy(alpha = 0.35f)))
-                                                                else Brush.linearGradient(listOf(Color(0xFF1F2433), Color(0xFF171B26)))
+                                                                if (fx.isRecommended) Brush.linearGradient(listOf(fxBlue.copy(alpha = 0.35f), fxOrange.copy(alpha = 0.35f)))
+                                                                else Brush.linearGradient(listOf(Color(0xFF16243A), Color(0xFF0F1929)))
                                                             )
                                                             .border(
                                                                 0.8.dp,
-                                                                if (fx.isRecommended) fxOrange.copy(alpha = 0.5f) else fxCardBorder,
+                                                                if (fx.isRecommended) fxOrange.copy(alpha = 0.55f) else fxCardBorder,
                                                                 RoundedCornerShape(11.dp)
                                                             )
                                                     ) {
@@ -1041,7 +1075,7 @@ fun FirefoxVpnDialog(
                                                             if (popTag.isNotEmpty()) {
                                                                 Text(
                                                                     text = popTag,
-                                                                    color = fxViolet,
+                                                                    color = fxSky,
                                                                     fontSize = 8.8.sp,
                                                                     fontWeight = FontWeight.ExtraBold,
                                                                     fontFamily = FontFamily.Monospace
@@ -1140,7 +1174,7 @@ fun FirefoxVpnDialog(
                                                         .clip(RoundedCornerShape(9.dp))
                                                         .background(
                                                             if (isConnectedHere) Brush.horizontalGradient(listOf(Color(0xFF047857), Color(0xFF0D9488)))
-                                                            else Brush.horizontalGradient(listOf(fxViolet, fxOrange))
+                                                            else Brush.horizontalGradient(listOf(fxBlue, fxOrange))
                                                         )
                                                         .clickable {
                                                             if (activeAccount == null) {
@@ -1191,20 +1225,12 @@ fun FirefoxVpnDialog(
                                 Surface(
                                     color = fxHeroBg,
                                     shape = RoundedCornerShape(15.dp),
-                                    border = BorderStroke(1.dp, Brush.linearGradient(listOf(fxViolet, fxOrange))),
+                                    border = BorderStroke(1.dp, Brush.linearGradient(listOf(fxBlue, fxOrange))),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .size(34.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(Brush.linearGradient(listOf(fxViolet, fxOrange)))
-                                            ) {
-                                                Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
-                                            }
+                                            FirefoxOfficialLogo(modifier = Modifier.size(36.dp))
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = if (isFa) "ورود امن با مرورگر داخلی (پیشنهادی)" else "Built-In Mozilla Browser Sign-In",
@@ -1220,7 +1246,7 @@ fun FirefoxVpnDialog(
                                             }
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            FxMiniStatChip("OAuth PKCE S256", fxViolet)
+                                            FxMiniStatChip("OAuth PKCE S256", fxSky)
                                             FxMiniStatChip("Guardian JWT", fxOrange)
                                             FxMiniStatChip("Auto-Renew", fxAccent)
                                         }
@@ -1230,7 +1256,7 @@ fun FirefoxVpnDialog(
                                                 .fillMaxWidth()
                                                 .height(45.dp)
                                                 .clip(RoundedCornerShape(11.dp))
-                                                .background(Brush.horizontalGradient(listOf(fxViolet, fxCoral, fxOrange)))
+                                                .background(Brush.horizontalGradient(listOf(fxBlue, fxFlameDeep, fxOrange)))
                                                 .clickable(enabled = !isBusy) {
                                                     activeWebOAuth = FirefoxVpnEngine.createBrowserOAuthSession()
                                                 }
@@ -1372,14 +1398,14 @@ fun FirefoxVpnDialog(
                                         } else {
                                             FirefoxVpnEngine.accountsState.forEach { acc ->
                                                 val isCur = acc.id == FirefoxVpnEngine.activeAccountIdState
-                                                val effRem = acc.effectiveRemainingBytes
-                                                val hasQuota = !acc.quotaUnlimited && acc.quotaLimitBytes > 0L && effRem >= 0L
-                                                val frac = if (hasQuota) (effRem.toFloat() / acc.quotaLimitBytes.toFloat()).coerceIn(0f, 1f) else 1f
+                                                val accLim = if (acc.quotaLimitBytes > 0L) acc.quotaLimitBytes else FirefoxVpnEngine.DEFAULT_FREE_QUOTA_BYTES
+                                                val effRem = if (acc.effectiveRemainingBytes >= 0L) acc.effectiveRemainingBytes.coerceAtMost(accLim) else (accLim - acc.localUsedSinceSyncBytes).coerceAtLeast(0L)
+                                                val frac = (effRem.toFloat() / accLim.toFloat()).coerceIn(0f, 1f)
                                                 Column(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .clip(RoundedCornerShape(11.dp))
-                                                        .background(if (isCur) Color(0xFF1A1629) else AppTheme.ActionBtnBg)
+                                                        .background(if (isCur) Color(0xFF0E1D33) else AppTheme.ActionBtnBg)
                                                         .border(if (isCur) 1.1.dp else 0.8.dp, if (isCur) fxOrange else fxCardBorder, RoundedCornerShape(11.dp))
                                                         .clickable { FirefoxVpnEngine.setActiveAccount(context, acc.id) }
                                                         .padding(10.dp),
@@ -1392,12 +1418,8 @@ fun FirefoxVpnDialog(
                                                     ) {
                                                         Column(modifier = Modifier.weight(1f)) {
                                                             Text(acc.email, color = if (isCur) Color.White else AppTheme.GrayLight, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                            val qText = when {
-                                                                acc.quotaUnlimited -> if (isFa) "نامحدود • فعال" else "Unlimited • Active"
-                                                                hasQuota -> "${TunnelVpnService.formatBytes(effRem)} / ${TunnelVpnService.formatBytes(acc.quotaLimitBytes)}"
-                                                                else -> "Guardian Ready"
-                                                            }
-                                                            Text(qText, color = if (isCur) fxAccent else AppTheme.GrayMuted, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace)
+                                                            val qText = "${TunnelVpnService.formatBytes(effRem)} / ${TunnelVpnService.formatBytes(accLim)}"
+                                                            Text(qText, color = if (isCur) fxSky else AppTheme.GrayMuted, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace)
                                                         }
                                                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                             Icon(
@@ -1423,14 +1445,12 @@ fun FirefoxVpnDialog(
                                                             )
                                                         }
                                                     }
-                                                    if (hasQuota) {
-                                                        LinearProgressIndicator(
-                                                            progress = { frac },
-                                                            color = if (frac > 0.2f) fxAccent else fxCoral,
-                                                            trackColor = Color(0xFF282B3A),
-                                                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(3.dp))
-                                                        )
-                                                    }
+                                                    LinearProgressIndicator(
+                                                        progress = { frac },
+                                                        color = if (frac > 0.2f) fxSky else fxDanger,
+                                                        trackColor = Color(0xFF1E2D44),
+                                                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(3.dp))
+                                                    )
                                                 }
                                             }
                                         }
@@ -1459,7 +1479,7 @@ fun FirefoxVpnDialog(
                                             ).forEach { (k, lbl, sub) ->
                                                 val sel = settings.transport == k
                                                 Surface(
-                                                    color = if (sel) fxViolet.copy(alpha = 0.22f) else AppTheme.ActionBtnBg,
+                                                    color = if (sel) fxBlue.copy(alpha = 0.28f) else AppTheme.ActionBtnBg,
                                                     shape = RoundedCornerShape(10.dp),
                                                     border = BorderStroke(if (sel) 1.1.dp else 0.8.dp, if (sel) fxOrange else fxCardBorder),
                                                     modifier = Modifier.weight(1f).clickable {
@@ -1819,6 +1839,148 @@ fun FirefoxVpnDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun FirefoxOfficialLogo(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 2f || h <= 2f) return@Canvas
+        val cx = w * 0.50f
+        val cy = h * 0.52f
+        val r = (minOf(w, h) * 0.44f).coerceAtLeast(1f)
+
+        // 1. Iconic Deep Ocean-Blue Globe (Zero Purple/Pink)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF38BDF8),
+                    Color(0xFF0060DF),
+                    Color(0xFF003087)
+                ),
+                center = Offset(cx - r * 0.18f, cy - r * 0.22f),
+                radius = r * 1.15f
+            ),
+            radius = r * 0.78f,
+            center = Offset(cx + r * 0.03f, cy + r * 0.02f)
+        )
+
+        // Subtle globe latitude shine
+        drawArc(
+            color = Color(0x55BAE6FD),
+            startAngle = 205f,
+            sweepAngle = 75f,
+            useCenter = false,
+            topLeft = Offset(cx - r * 0.62f, cy - r * 0.60f),
+            size = Size(r * 1.24f, r * 1.24f),
+            style = Stroke(width = r * 0.09f, cap = StrokeCap.Round)
+        )
+
+        // 2. Fiery Curling Fox Body & Tail Wrapping Clockwise Around the Globe
+        val foxWrapPath = Path().apply {
+            // Outer fiery flame silhouette starting from top-left tail tip sweeping under bottom to right flank
+            moveTo(cx - r * 0.52f, cy - r * 0.76f)
+            cubicTo(
+                cx - r * 1.08f, cy - r * 0.36f,
+                cx - r * 1.04f, cy + r * 0.58f,
+                cx - r * 0.18f, cy + r * 0.96f
+            )
+            cubicTo(
+                cx + r * 0.62f, cy + r * 1.06f,
+                cx + r * 1.08f, cy + r * 0.44f,
+                cx + r * 0.96f, cy - r * 0.28f
+            )
+            // Curve into fox right shoulder & neck
+            cubicTo(
+                cx + r * 0.88f, cy - r * 0.68f,
+                cx + r * 0.52f, cy - r * 0.94f,
+                cx + r * 0.14f, cy - r * 0.84f
+            )
+            // Inner fox cheek & snout curving left over top of globe
+            cubicTo(
+                cx - r * 0.10f, cy - r * 0.76f,
+                cx - r * 0.20f, cy - r * 0.52f,
+                cx + r * 0.04f, cy - r * 0.44f
+            )
+            cubicTo(
+                cx + r * 0.26f, cy - r * 0.36f,
+                cx + r * 0.54f, cy - r * 0.44f,
+                cx + r * 0.56f, cy - r * 0.10f
+            )
+            // Inner belly hugging the right & bottom edge of the blue globe
+            cubicTo(
+                cx + r * 0.60f, cy + r * 0.36f,
+                cx + r * 0.22f, cy + r * 0.66f,
+                cx - r * 0.18f, cy + r * 0.58f
+            )
+            cubicTo(
+                cx - r * 0.56f, cy + r * 0.48f,
+                cx - r * 0.70f, cy + r * 0.02f,
+                cx - r * 0.46f, cy - r * 0.34f
+            )
+            // Tail flare tucking back to top-left flame tip
+            cubicTo(
+                cx - r * 0.62f, cy - r * 0.48f,
+                cx - r * 0.66f, cy - r * 0.66f,
+                cx - r * 0.52f, cy - r * 0.76f
+            )
+            close()
+        }
+        drawPath(
+            path = foxWrapPath,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFFFFD54F),
+                    Color(0xFFFF9100),
+                    Color(0xFFFF5722),
+                    Color(0xFFDD2C00)
+                ),
+                start = Offset(cx - r * 0.65f, cy - r * 0.80f),
+                end = Offset(cx + r * 0.85f, cy + r * 0.85f)
+            )
+        )
+
+        // 3. Bright Golden Tail Crest Highlight (Top-Left Flame Tip)
+        val tailFlamePath = Path().apply {
+            moveTo(cx - r * 0.52f, cy - r * 0.76f)
+            cubicTo(
+                cx - r * 0.90f, cy - r * 0.42f,
+                cx - r * 0.92f, cy + r * 0.16f,
+                cx - r * 0.58f, cy + r * 0.54f
+            )
+            cubicTo(
+                cx - r * 0.72f, cy + r * 0.12f,
+                cx - r * 0.66f, cy - r * 0.30f,
+                cx - r * 0.38f, cy - r * 0.50f
+            )
+            close()
+        }
+        drawPath(
+            path = tailFlamePath,
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFFF176), Color(0xFFFFB300), Color(0xFFFF6D00)),
+                start = Offset(cx - r * 0.55f, cy - r * 0.78f),
+                end = Offset(cx - r * 0.60f, cy + r * 0.48f)
+            )
+        )
+
+        // 4. Pointed Fox Ear & Bright Cheek Accent (Top-Right)
+        val earPath = Path().apply {
+            moveTo(cx + r * 0.18f, cy - r * 0.82f)
+            lineTo(cx + r * 0.40f, cy - r * 1.04f)
+            lineTo(cx + r * 0.54f, cy - r * 0.72f)
+            close()
+        }
+        drawPath(
+            path = earPath,
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFFD54F), Color(0xFFFF7139)),
+                start = Offset(cx + r * 0.36f, cy - r * 1.04f),
+                end = Offset(cx + r * 0.44f, cy - r * 0.70f)
+            )
+        )
     }
 }
 

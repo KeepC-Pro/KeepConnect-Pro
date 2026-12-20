@@ -72,7 +72,9 @@ fun FreeConfigFinderDialog(
     // Crawler Source Toggles
     var enableGithubLive by remember { mutableStateOf(true) }
     var enableGistsLive by remember { mutableStateOf(true) }
+    var enableTelegramLive by remember { mutableStateOf(true) }
     var enableVpnGateLive by remember { mutableStateOf(true) }
+    var enableCdnMirrors by remember { mutableStateOf(true) }
 
     // Saved Presets & Custom Sources
     var savedPresets by remember { mutableStateOf(FreeConfigFinderEngine.loadSavedPresets(context)) }
@@ -139,7 +141,9 @@ fun FreeConfigFinderDialog(
             maxTestCount = maxTestDepth,
             enableGithubLiveSearch = enableGithubLive,
             enableGistsSearch = enableGistsLive,
+            enableTelegramChannels = enableTelegramLive,
             enableVpnGate = enableVpnGateLive,
+            enableCdnMirrors = enableCdnMirrors,
             autoCleanIpPatch = autoCleanIpPatch,
             autoDnsResolverPatch = autoDnsPatch,
             verifyRealSpeedAndExit = verifyRealSpeed
@@ -234,57 +238,17 @@ fun FreeConfigFinderDialog(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = AppTheme.PureBlack) {
+        KpcSculptedBackdrop {
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // === 1. TOP HEADER ===
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(Brush.linearGradient(listOf(Color(0xFF024F4D), Color(0xFF0F766E))))
-                                .border(0.9.dp, Color(0xFF2DD4BF).copy(alpha = 0.65f), RoundedCornerShape(11.dp))
-                        ) {
-                            Icon(Icons.Rounded.Public, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = "FreeCore",
-                                    color = AppTheme.GrayLight,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Surface(
-                                    color = Color(0xFF2DD4BF).copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(5.dp),
-                                    border = BorderStroke(0.7.dp, Color(0xFF2DD4BF).copy(alpha = 0.45f))
-                                ) {
-                                    Text("ENGINE", color = Color(0xFF2DD4BF), fontSize = 8.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp))
-                                }
-                            }
-                            Text(
-                                text = if (isFa) "\u0647\u0633\u062a\u0647 \u0645\u062c\u0632\u0627\u06cc \u06a9\u0634\u0641 \u0648 \u062a\u0633\u062a \u0632\u0646\u062f\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af\u200c\u0647\u0627\u06cc \u0622\u0632\u0627\u062f" else "Dedicated Open-Internet Discovery & Live Verifier",
-                                color = AppTheme.GrayMuted,
-                                fontSize = 10.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Surface(
-                        color = AppTheme.ConfigCardBg,
-                        shape = RoundedCornerShape(9.dp),
-                        border = BorderStroke(0.8.dp, AppTheme.ConfigCardBorder),
-                        modifier = Modifier.size(34.dp).clickable { onDismiss() }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = AppTheme.GrayLight, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
+                KpcSculptedHeaderCard(
+                    title = "FreeCore",
+                    subtitle = if (isFa) "\u0647\u0633\u062a\u0647 \u0645\u062c\u0632\u0627\u06cc \u06a9\u0634\u0641 \u0648 \u062a\u0633\u062a \u0632\u0646\u062f\u0647 \u06a9\u0627\u0646\u0641\u06cc\u06af\u200c\u0647\u0627\u06cc \u0622\u0632\u0627\u062f" else "Dedicated Open-Internet Discovery & Live Verifier",
+                    icon = Icons.Rounded.Public,
+                    colorStart = Color(0xFF22C55E),
+                    colorEnd = Color(0xFF059669),
+                    badgeText = "ENGINE",
+                    onDismiss = onDismiss
+                )
 
                 // === 2. MODERN 3-SEGMENT NAVIGATION BAR ===
                 Surface(
@@ -757,11 +721,12 @@ fun FreeConfigFinderDialog(
                                     )
                                     HorizontalDivider(color = AppTheme.ConfigCardBorder, thickness = 0.6.dp)
                                     Text(if (isFa) "\u062a\u0639\u062f\u0627\u062f \u06a9\u0627\u0646\u0641\u06cc\u06af \u0645\u0648\u0631\u062f \u062a\u0633\u062a (\u0639\u0645\u0642 \u0627\u0633\u06a9\u0646):" else "Scan Depth (Max Candidates to Test):", color = AppTheme.GrayMuted, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         listOf(
                                             40 to (if (isFa) "\u0633\u0631\u06cc\u0639 (40)" else "Fast (40)"),
                                             80 to (if (isFa) "\u0645\u062a\u0639\u0627\u062f\u0644 (80)" else "Balanced (80)"),
-                                            140 to (if (isFa) "\u0639\u0645\u06cc\u0642 (140)" else "Deep (140)")
+                                            140 to (if (isFa) "\u0639\u0645\u06cc\u0642 (140)" else "Deep (140)"),
+                                            220 to (if (isFa) "\u0641\u0648\u0642\u200c\u0639\u0645\u06cc\u0642 (220)" else "Ultra (220)")
                                         ).forEach { (dVal, dLbl) ->
                                             val sel = maxTestDepth == dVal
                                             Surface(
@@ -770,7 +735,7 @@ fun FreeConfigFinderDialog(
                                                 border = BorderStroke(0.9.dp, if (sel) Color(0xFF2DD4BF) else AppTheme.ActionBtnBorder),
                                                 modifier = Modifier.weight(1f).clickable { maxTestDepth = dVal }
                                             ) {
-                                                Text(dLbl, color = if (sel) Color.White else AppTheme.GrayMuted, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 9.dp))
+                                                Text(dLbl, color = if (sel) Color.White else AppTheme.GrayMuted, fontSize = 9.8.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(vertical = 9.dp, horizontal = 2.dp))
                                             }
                                         }
                                     }
@@ -799,19 +764,44 @@ fun FreeConfigFinderDialog(
                             // Card 1: Open-Internet Crawler Engines
                             Surface(color = AppTheme.ConfigCardBg, shape = RoundedCornerShape(13.dp), border = BorderStroke(0.85.dp, AppTheme.ConfigCardBorder), modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SectionCardTitle(Icons.Rounded.Hub, Color(0xFF38BDF8), if (isFa) "\u0645\u0648\u062a\u0648\u0631\u0647\u0627\u06cc \u062e\u0632\u0634 \u0627\u06cc\u0646\u062a\u0631\u0646\u062a \u0622\u0632\u0627\u062f" else "Open-Internet Crawler Sources")
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        SectionCardTitle(Icons.Rounded.Hub, Color(0xFF38BDF8), if (isFa) "\u0645\u0648\u062a\u0648\u0631\u0647\u0627\u06cc \u062e\u0632\u0634 \u0627\u06cc\u0646\u062a\u0631\u0646\u062a \u0622\u0632\u0627\u062f" else "Open-Internet Crawler Sources")
+                                        Surface(
+                                            color = Color(0xFF06B6D4).copy(alpha = 0.14f),
+                                            shape = RoundedCornerShape(7.dp),
+                                            border = BorderStroke(0.75.dp, Color(0xFF06B6D4).copy(alpha = 0.45f))
+                                        ) {
+                                            Text(
+                                                text = "${FreeConfigFinderEngine.curatedFeedCount} Feeds • ${FreeConfigFinderEngine.curatedTelegramCount} TG",
+                                                color = Color(0xFF22D3EE),
+                                                fontSize = 8.8.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontFamily = FontFamily.Monospace,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
+                                            )
+                                        }
+                                    }
                                     ModernSwitchRow(
                                         icon = Icons.Rounded.Public,
                                         accent = Color(0xFF2DD4BF),
                                         title = "GitHub Live Repositories",
-                                        subtitle = if (isFa) "\u062c\u0633\u062a\u062c\u0648\u06cc \u0632\u0646\u062f\u0647 \u0645\u062e\u0627\u0632\u0646 \u0639\u0645\u0648\u0645\u06cc \u0628\u0631 \u0627\u0633\u0627\u0633 \u067e\u0631\u0648\u062a\u06a9\u0644 \u0648 \u06a9\u0644\u0645\u0647 \u06a9\u0644\u06cc\u062f\u06cc" else "Live search freshly updated public GitHub repos",
+                                        subtitle = if (isFa) "\u062c\u0633\u062a\u062c\u0648\u06cc \u0639\u0645\u06cc\u0642 \u0645\u062e\u0627\u0632\u0646 \u0639\u0645\u0648\u0645\u06cc \u062a\u0627\u0632\u0647\u200c\u0622\u067e\u062f\u06cc\u062a \u0628\u0631\u0627\u06cc \u0647\u0645\u0647 \u067e\u0631\u0648\u062a\u06a9\u0644\u200c\u0647\u0627" else "Deep search freshly updated GitHub repos across all protocols",
                                         checked = enableGithubLive,
                                         onCheckedChange = { enableGithubLive = it }
                                     )
                                     HorizontalDivider(color = AppTheme.ConfigCardBorder, thickness = 0.6.dp)
                                     ModernSwitchRow(
-                                        icon = Icons.Rounded.Bolt,
+                                        icon = Icons.Rounded.Forum,
                                         accent = Color(0xFF38BDF8),
+                                        title = if (isFa) "کانال‌های عمومی تلگرام (${FreeConfigFinderEngine.curatedTelegramCount} کانال)" else "Telegram Public Channels (${FreeConfigFinderEngine.curatedTelegramCount} Live)",
+                                        subtitle = if (isFa) "استخراج زنده کانفیگ‌های VLESS، Hysteria2، Shadowsocks و WireGuard از تلگرام" else "Live-crawls public Telegram config channels via web preview",
+                                        checked = enableTelegramLive,
+                                        onCheckedChange = { enableTelegramLive = it }
+                                    )
+                                    HorizontalDivider(color = AppTheme.ConfigCardBorder, thickness = 0.6.dp)
+                                    ModernSwitchRow(
+                                        icon = Icons.Rounded.Bolt,
+                                        accent = Color(0xFFF59E0B),
                                         title = "GitHub Public Gists",
                                         subtitle = if (isFa) "\u0627\u0633\u062a\u062e\u0631\u0627\u062c \u06a9\u0627\u0646\u0641\u06cc\u06af\u200c\u0647\u0627\u06cc \u062a\u0627\u0632\u0647 \u0627\u0632 Gist\u200c\u0647\u0627\u06cc \u0639\u0645\u0648\u0645\u06cc" else "Scans public Gists for fresh VLESS/AWG/OVPN drops",
                                         checked = enableGistsLive,
@@ -825,6 +815,15 @@ fun FreeConfigFinderDialog(
                                         subtitle = if (isFa) "\u062f\u0631\u06cc\u0627\u0641\u062a \u0633\u0631\u0648\u0631\u0647\u0627\u06cc \u0631\u0627\u06cc\u06af\u0627\u0646 OpenVPN (.ovpn) \u0628\u0627 \u0633\u0631\u0639\u062a \u0648 \u06a9\u0634\u0648\u0631" else "Fetches live global free OpenVPN servers with Mbps & country",
                                         checked = enableVpnGateLive,
                                         onCheckedChange = { enableVpnGateLive = it }
+                                    )
+                                    HorizontalDivider(color = AppTheme.ConfigCardBorder, thickness = 0.6.dp)
+                                    ModernSwitchRow(
+                                        icon = Icons.Rounded.CloudSync,
+                                        accent = Color(0xFF8B5CF6),
+                                        title = if (isFa) "آینه خودکار jsDelivr CDN" else "jsDelivr CDN Mirror Fallback",
+                                        subtitle = if (isFa) "در صورت محدودیت GitHub Raw، منابع را خودکار از CDN دانلود می‌کند" else "Auto-retries feeds via jsDelivr CDN when GitHub Raw is throttled",
+                                        checked = enableCdnMirrors,
+                                        onCheckedChange = { enableCdnMirrors = it }
                                     )
                                 }
                             }
@@ -954,38 +953,46 @@ fun FreeConfigFinderDialog(
     }
 
     if (showSavePresetDialog) {
-        AlertDialog(
-            onDismissRequest = { showSavePresetDialog = false },
-            containerColor = AppTheme.SurfaceCard,
-            title = { Text(if (isFa) "\u0630\u062e\u06cc\u0631\u0647 \u067e\u0631\u0648\u0641\u0627\u06cc\u0644 \u062c\u0633\u062a\u062c\u0648" else "Save Search Profile", color = Color(0xFF2DD4BF), fontSize = 14.sp, fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(
-                    value = newPresetName,
-                    onValueChange = { newPresetName = it },
-                    label = { Text(if (isFa) "\u0646\u0627\u0645 \u067e\u0631\u0648\u0641\u0627\u06cc\u0644 (\u0645\u062b\u0644\u0627\u064b DE Reality)" else "Profile name (e.g. DE Reality)", fontSize = 10.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = AppTheme.GrayLight,
-                        unfocusedTextColor = AppTheme.GrayLight,
-                        focusedBorderColor = Color(0xFF2DD4BF),
-                        unfocusedBorderColor = AppTheme.BorderSubtle
-                    )
+        KpcSculptedPopupDialog(
+            onDismiss = { showSavePresetDialog = false },
+            accent = Color(0xFF14B8A6),
+            title = if (isFa) "\u0630\u062e\u06cc\u0631\u0647 \u067e\u0631\u0648\u0641\u0627\u06cc\u0644 \u062c\u0633\u062a\u062c\u0648" else "Save Search Profile",
+            subtitle = if (isFa) "فیلتر فعلی را برای دسترسی سریع ذخیره کنید" else "Save current filters for 1-tap reuse",
+            icon = Icons.Rounded.BookmarkAdd,
+            colorStart = Color(0xFF14B8A6),
+            colorEnd = Color(0xFF059669)
+        ) {
+            OutlinedTextField(
+                value = newPresetName,
+                onValueChange = { newPresetName = it },
+                label = { Text(if (isFa) "\u0646\u0627\u0645 \u067e\u0631\u0648\u0641\u0627\u06cc\u0644 (\u0645\u062b\u0644\u0627\u064b DE Reality)" else "Profile name (e.g. DE Reality)", fontSize = 10.5.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(13.dp),
+                modifier = Modifier.fillMaxWidth(),
+                colors = kpcSculptedTextFieldColors(Color(0xFF14B8A6))
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KpcSculptedSecondaryButton(
+                    label = if (isFa) "\u0627\u0646\u0635\u0631\u0627\u0641" else "Cancel",
+                    accent = S3D.textMuted,
+                    modifier = Modifier.weight(1f),
+                    onClick = { showSavePresetDialog = false }
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
+                KpcSculptedPrimaryButton(
+                    label = if (isFa) "\u0630\u062e\u06cc\u0631\u0647" else "Save",
+                    icon = Icons.Rounded.Check,
+                    colorStart = Color(0xFF14B8A6),
+                    colorEnd = Color(0xFF059669),
+                    modifier = Modifier.weight(1.2f)
+                ) {
                     val t = newPresetName.trim().ifBlank { searchQuery.ifBlank { "Custom" } }
                     val newItem = SavedFinderPreset("p_${System.currentTimeMillis()}", t, searchQuery, selectedProtocols, selectedCountry)
                     val updated = (savedPresets + newItem).takeLast(12)
                     savedPresets = updated
                     FreeConfigFinderEngine.savePresets(context, updated)
                     showSavePresetDialog = false
-                }) { Text(if (isFa) "\u0630\u062e\u06cc\u0631\u0647" else "Save", color = Color(0xFF2DD4BF), fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSavePresetDialog = false }) { Text(if (isFa) "\u0627\u0646\u0635\u0631\u0627\u0641" else "Cancel", color = AppTheme.GrayMuted) }
+                }
             }
-        )
+        }
     }
 }

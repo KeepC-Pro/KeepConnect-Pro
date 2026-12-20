@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -74,12 +75,7 @@ fun GpsSpoofConfigDialog(onDismiss: () -> Unit) {
     }
 
     @Composable
-    fun tfColors() = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = AppTheme.GrayLight,
-        unfocusedTextColor = AppTheme.GrayLight,
-        focusedBorderColor = Color(0xFF2DD4BF),
-        unfocusedBorderColor = AppTheme.BorderSubtle
-    )
+    fun tfColors() = kpcSculptedTextFieldColors(Color(0xFF06B6D4))
 
     val filteredCities = remember(citySearch) {
         val q = citySearch.trim().lowercase()
@@ -98,31 +94,17 @@ fun GpsSpoofConfigDialog(onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = AppTheme.PureBlack) {
-            Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                // Header
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isFa) "\u062c\u0639\u0644 \u0645\u0648\u0642\u0639\u06cc\u062a GPS / GNSS Spoofing" else "GPS / GNSS Spoofing Pro",
-                            color = Color(0xFF2DD4BF),
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = if (GpsSpoofManager.isSpoofingActive) "ACTIVE • ${GpsSpoofManager.activeLabel} (${String.format(Locale.US, "%.4f, %.4f", GpsSpoofManager.activeLat, GpsSpoofManager.activeLng)})"
-                            else (if (isFa) "\u062a\u063a\u06cc\u06cc\u0631 \u0648\u0627\u0642\u0639\u06cc GPS + Network + Fused \u06a9\u0644 \u0633\u06cc\u0633\u062a\u0645" else "System-wide GPS + Network + Fused GNSS Override"),
-                            color = if (GpsSpoofManager.isSpoofingActive) Color(0xFF4ADE80) else AppTheme.GrayMuted,
-                            fontSize = 9.5.sp,
-                            fontFamily = FontFamily.Monospace,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = AppTheme.GrayMuted)
-                    }
-                }
+        KpcSculptedBackdrop {
+            Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                KpcSculptedHeaderCard(
+                    title = if (isFa) "\u062c\u0639\u0644 \u0645\u0648\u0642\u0639\u06cc\u062a GPS / GNSS Spoofing" else "GPS / GNSS Spoofing Pro",
+                    subtitle = if (GpsSpoofManager.isSpoofingActive) "ACTIVE • ${GpsSpoofManager.activeLabel} (${String.format(Locale.US, "%.4f, %.4f", GpsSpoofManager.activeLat, GpsSpoofManager.activeLng)})"
+                    else (if (isFa) "\u062a\u063a\u06cc\u06cc\u0631 \u0648\u0627\u0642\u0639\u06cc GPS + Network + Fused \u06a9\u0644 \u0633\u06cc\u0633\u062a\u0645" else "System-wide GPS + Network + Fused GNSS Override"),
+                    icon = Icons.Rounded.MyLocation,
+                    colorStart = Color(0xFF06B6D4),
+                    colorEnd = Color(0xFF0D9488),
+                    onDismiss = onDismiss
+                )
 
                 Column(
                     modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -372,29 +354,23 @@ fun GpsSpoofConfigDialog(onDismiss: () -> Unit) {
 
                 // Bottom Master Start / Stop Button
                 val activeNow = GpsSpoofManager.isSpoofingActive
-                Button(
-                    onClick = {
-                        if (activeNow) {
-                            GpsSpoofManager.stop(context)
-                            statusBanner = if (isFa) "\u2713 \u062c\u0639\u0644 \u0645\u0648\u0642\u0639\u06cc\u062a GPS \u0645\u062a\u0648\u0642\u0641 \u0634\u062f" else "\u2713 GPS Spoofing stopped"
-                        } else {
-                            applyInputFields()
-                            val (ok, msg) = GpsSpoofManager.start(context)
-                            mockPermReady = ok || GpsSpoofManager.isMockLocationAppSelected(context)
-                            statusBanner = msg
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = if (activeNow) Color(0xFFB91C1C) else Color(0xFF024F4D)),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                KpcSculptedPrimaryButton(
+                    label = if (activeNow) (if (isFa) "\u062a\u0648\u0642\u0641 GPS Spoofing (\u0628\u0627\u0632\u06af\u0634\u062a \u0628\u0647 GPS \u0648\u0627\u0642\u0639\u06cc)" else "Stop GPS Spoofing")
+                    else (if (isFa) "\u0634\u0631\u0648\u0639 GPS / GNSS Spoofing" else "Start GPS / GNSS Spoofing"),
+                    icon = if (activeNow) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                    colorStart = if (activeNow) Color(0xFFEF4444) else Color(0xFF06B6D4),
+                    colorEnd = if (activeNow) Color(0xFFB91C1C) else Color(0xFF0D9488),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = if (activeNow) (if (isFa) "\u25a0 \u062a\u0648\u0642\u0641 GPS Spoofing (\u0628\u0627\u0632\u06af\u0634\u062a \u0628\u0647 GPS \u0648\u0627\u0642\u0639\u06cc)" else "\u25a0 Stop GPS Spoofing")
-                        else (if (isFa) "\u25b6 \u0634\u0631\u0648\u0639 GPS / GNSS Spoofing" else "\u25b6 Start GPS / GNSS Spoofing"),
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.sp
-                    )
+                    if (activeNow) {
+                        GpsSpoofManager.stop(context)
+                        statusBanner = if (isFa) "\u2713 \u062c\u0639\u0644 \u0645\u0648\u0642\u0639\u06cc\u062a GPS \u0645\u062a\u0648\u0642\u0641 \u0634\u062f" else "\u2713 GPS Spoofing stopped"
+                    } else {
+                        applyInputFields()
+                        val (ok, msg) = GpsSpoofManager.start(context)
+                        mockPermReady = ok || GpsSpoofManager.isMockLocationAppSelected(context)
+                        statusBanner = msg
+                    }
                 }
             }
         }

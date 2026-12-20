@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -712,73 +713,54 @@ fun SubscriptionSettingDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            shape = RoundedCornerShape(0.dp),
-            color = AppTheme.SurfaceCard,
-            border = androidx.compose.foundation.BorderStroke(1.dp, AppTheme.BorderSubtle)
-        ) {
+        KpcSculptedBackdrop {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isFa) "مدیریت گروه اشتراک‌ها (Subscription)" else "Subscription Group Setting",
-                        color = AppTheme.GrayLight,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp
-                    )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = AppTheme.GrayMuted)
-                    }
-                }
+                KpcSculptedHeaderCard(
+                    title = if (isFa) "مدیریت اشتراک‌ها (Subscription)" else "Subscription Group Setting",
+                    subtitle = if (isFa) "${subs.size} گروه اشتراک ثبت‌شده" else "${subs.size} subscription group(s) saved",
+                    icon = Icons.Rounded.CloudSync,
+                    colorStart = Color(0xFF10B981),
+                    colorEnd = Color(0xFF059669),
+                    onDismiss = onDismiss
+                )
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
+                Settings3DCard(accent = Color(0xFF10B981)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        KpcSculptedPrimaryButton(
+                            label = if (isFa) "افزودن اشتراک" else "Add Group",
+                            icon = Icons.Rounded.Add,
+                            colorStart = Color(0xFF06B6D4),
+                            colorEnd = Color(0xFF0284C7),
+                            height = 44.dp,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             editingSub = null
                             inputRemarks = ""
                             inputUrl = ""
                             showAddOrEditDialog = true
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF024F4D)),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isFa) "افزودن" else "Add", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-
-                    Button(
-                        onClick = { updateTargetSubscriptions(subs.toList()) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF024F4D)),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(1f),
-                        enabled = !isUpdating && subs.isNotEmpty()
-                    ) {
-                        if (isUpdating) {
-                            CircularProgressIndicator(modifier = Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isFa) "بروزرسانی" else "Update", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        KpcSculptedPrimaryButton(
+                            label = if (isUpdating) (if (isFa) "در حال دریافت..." else "Updating...") else (if (isFa) "بروزرسانی همه" else "Update All"),
+                            icon = Icons.Rounded.Refresh,
+                            colorStart = Color(0xFF10B981),
+                            colorEnd = Color(0xFF059669),
+                            enabled = !isUpdating && subs.isNotEmpty(),
+                            isLoading = isUpdating,
+                            height = 44.dp,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            updateTargetSubscriptions(subs.toList())
+                        }
                     }
                 }
-
-                HorizontalDivider(color = AppTheme.BorderSubtle, modifier = Modifier.padding(vertical = 12.dp))
 
                 if (subs.isEmpty()) {
                     Box(
@@ -787,117 +769,108 @@ fun SubscriptionSettingDialog(
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = if (isFa) "هنوز اشتراکی اضافه نشده است.\nبرای ساخت، دکمه «افزودن» بالا را بزنید." else "No subscription groups added yet.\nTap 'Add' above to create one.",
-                            color = AppTheme.GrayMuted,
-                            fontSize = 12.sp,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
+                        Settings3DCard(accent = Color(0xFF06B6D4)) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Settings3DIconOrb(
+                                    icon = Icons.Rounded.CloudOff,
+                                    colorStart = Color(0xFF64748B),
+                                    colorEnd = Color(0xFF475569),
+                                    size = 44.dp,
+                                    iconSize = 22.dp
+                                )
+                                Text(
+                                    text = if (isFa) "هنوز اشتراکی اضافه نشده است.\nبرای ساخت، دکمه «افزودن اشتراک» بالا را بزنید." else "No subscription groups added yet.\nTap 'Add Group' above to create one.",
+                                    color = S3D.textMuted,
+                                    fontSize = 12.sp,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
+                        }
                     }
                 } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(subs, key = { it.id }) { sub ->
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(AppTheme.SurfaceDark)
-                                    .border(1.dp, AppTheme.BorderSubtle, RoundedCornerShape(10.dp))
-                                    .padding(12.dp)
-                            ) {
-                                Text(
-                                    text = sub.remarks.ifBlank { "Subscription" },
-                                    color = AppTheme.GrayLight,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = sub.url,
-                                    color = Color(0xFF2DD4BF),
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = (if (isFa) "وضعیت: " else "Status: ") + sub.lastUpdated,
-                                    color = if (sub.lastUpdated.startsWith("Error:")) Color(0xFFFCA5A5) else AppTheme.GrayMuted,
-                                    fontSize = 10.sp
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-
+                            Settings3DCard(accent = Color(0xFF14B8A6)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Settings3DIconOrb(
+                                        icon = Icons.Rounded.Link,
+                                        colorStart = Color(0xFF14B8A6),
+                                        colorEnd = Color(0xFF059669),
+                                        size = 32.dp,
+                                        iconSize = 16.dp
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = sub.remarks.ifBlank { "Subscription" },
+                                            color = S3D.textPrimary,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 13.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = sub.url,
+                                            color = S3D.teal,
+                                            fontSize = 10.5.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                KpcSculptedWell(
+                                    accent = if (sub.lastUpdated.startsWith("Error:")) Color(0xFFEF4444) else S3D.teal,
+                                    padding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                                ) {
+                                    Text(
+                                        text = (if (isFa) "وضعیت: " else "Status: ") + sub.lastUpdated,
+                                        color = if (sub.lastUpdated.startsWith("Error:")) Color(0xFFF87171) else S3D.textMuted,
+                                        fontSize = 10.2.sp
+                                    )
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Surface(
-                                        color = Color(0x44024F4D),
-                                        shape = RoundedCornerShape(6.dp),
-                                        border = androidx.compose.foundation.BorderStroke(0.8.dp, Color(0xFF024F4D)),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clickable { updateTargetSubscriptions(listOf(sub)) }
+                                    KpcSculptedPrimaryButton(
+                                        label = if (isFa) "بروزرسانی" else "Update",
+                                        colorStart = Color(0xFF06B6D4),
+                                        colorEnd = Color(0xFF0D9488),
+                                        enabled = !isUpdating,
+                                        height = 38.dp,
+                                        modifier = Modifier.weight(1f)
+                                    ) { updateTargetSubscriptions(listOf(sub)) }
+                                    KpcSculptedSecondaryButton(
+                                        label = if (isFa) "ویرایش" else "Edit",
+                                        accent = S3D.teal,
+                                        height = 38.dp,
+                                        modifier = Modifier.weight(1f)
                                     ) {
-                                        Text(
-                                            text = if (isFa) "بروزرسانی" else "Update",
-                                            color = Color(0xFF2DD4BF),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            modifier = Modifier.padding(vertical = 7.dp)
-                                        )
+                                        editingSub = sub
+                                        inputRemarks = sub.remarks
+                                        inputUrl = sub.url
+                                        showAddOrEditDialog = true
                                     }
-
-                                    Surface(
-                                        color = Color(0x44024F4D),
-                                        shape = RoundedCornerShape(6.dp),
-                                        border = androidx.compose.foundation.BorderStroke(0.8.dp, Color(0xFF024F4D)),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clickable {
-                                                editingSub = sub
-                                                inputRemarks = sub.remarks
-                                                inputUrl = sub.url
-                                                showAddOrEditDialog = true
-                                            }
+                                    KpcSculptedSecondaryButton(
+                                        label = if (isFa) "حذف" else "Delete",
+                                        accent = Color(0xFFF87171),
+                                        height = 38.dp,
+                                        modifier = Modifier.weight(0.9f)
                                     ) {
-                                        Text(
-                                            text = if (isFa) "ویرایش" else "Edit",
-                                            color = Color(0xFF14B8A6),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            modifier = Modifier.padding(vertical = 7.dp)
-                                        )
-                                    }
-
-                                    Surface(
-                                        color = Color(0x1FFF5252),
-                                        shape = RoundedCornerShape(6.dp),
-                                        border = androidx.compose.foundation.BorderStroke(0.8.dp, Color(0xFFFF5252)),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clickable {
-                                                subs.remove(sub)
-                                                SubscriptionManager.saveSubscriptions(context, subs)
-                                                com.example.vpnclient.core.KpcToast.makeText(context, if (isFa) "حذف شد ✓" else "Deleted", Toast.LENGTH_SHORT).show()
-                                            }
-                                    ) {
-                                        Text(
-                                            text = if (isFa) "حذف" else "Delete",
-                                            color = Color(0xFFFF5252),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            modifier = Modifier.padding(vertical = 7.dp)
-                                        )
+                                        subs.remove(sub)
+                                        SubscriptionManager.saveSubscriptions(context, subs)
+                                        com.example.vpnclient.core.KpcToast.makeText(context, if (isFa) "حذف شد ✓" else "Deleted", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
@@ -909,79 +882,70 @@ fun SubscriptionSettingDialog(
     }
 
     if (showAddOrEditDialog) {
-        AlertDialog(
-            onDismissRequest = { showAddOrEditDialog = false },
-            containerColor = AppTheme.SurfaceCard,
-            title = {
-                Text(
-                    text = if (editingSub == null) (if (isFa) "افزودن اشتراک" else "Add Subscription") else (if (isFa) "ویرایش اشتراک" else "Edit Subscription"),
-                    color = AppTheme.GrayLight,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
+        KpcSculptedPopupDialog(
+            onDismiss = { showAddOrEditDialog = false },
+            accent = Color(0xFF10B981),
+            title = if (editingSub == null) (if (isFa) "افزودن اشتراک" else "Add Subscription") else (if (isFa) "ویرایش اشتراک" else "Edit Subscription"),
+            subtitle = if (isFa) "لینک اشتراک (Subscription URL) را وارد کنید" else "Enter group name and subscription link",
+            icon = Icons.Rounded.CloudSync,
+            colorStart = Color(0xFF10B981),
+            colorEnd = Color(0xFF059669)
+        ) {
+            OutlinedTextField(
+                value = inputRemarks,
+                onValueChange = { inputRemarks = it },
+                label = { Text(if (isFa) "نام گروه اشتراک" else "Remarks (Group Name)", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(13.dp),
+                modifier = Modifier.fillMaxWidth(),
+                colors = kpcSculptedTextFieldColors(Color(0xFF10B981))
+            )
+            OutlinedTextField(
+                value = inputUrl,
+                onValueChange = { inputUrl = it },
+                label = { Text(if (isFa) "لینک اشتراک (https://...)" else "Subscription URL (https://...)", fontSize = 11.sp) },
+                singleLine = true,
+                shape = RoundedCornerShape(13.dp),
+                modifier = Modifier.fillMaxWidth(),
+                colors = kpcSculptedTextFieldColors(Color(0xFF10B981))
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KpcSculptedSecondaryButton(
+                    label = if (isFa) "انصراف" else "Cancel",
+                    accent = S3D.textMuted,
+                    modifier = Modifier.weight(1f),
+                    onClick = { showAddOrEditDialog = false }
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = inputRemarks,
-                        onValueChange = { inputRemarks = it },
-                        label = { Text(if (isFa) "نام گروه اشتراک" else "Remarks (Group Name)", color = AppTheme.GrayMuted, fontSize = 11.sp) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = AppTheme.GrayLight,
-                            unfocusedTextColor = AppTheme.GrayLight,
-                            focusedBorderColor = Color(0xFF024F4D),
-                            unfocusedBorderColor = AppTheme.BorderSubtle
-                        )
-                    )
-                    OutlinedTextField(
-                        value = inputUrl,
-                        onValueChange = { inputUrl = it },
-                        label = { Text(if (isFa) "لینک اشتراک (https://...)" else "Subscription URL (https://...)", color = AppTheme.GrayMuted, fontSize = 11.sp) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = AppTheme.GrayLight,
-                            unfocusedTextColor = AppTheme.GrayLight,
-                            focusedBorderColor = Color(0xFF024F4D),
-                            unfocusedBorderColor = AppTheme.BorderSubtle
-                        )
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val cleanUrl = SubscriptionManager.sanitizeSubscriptionUrl(inputUrl)
-                        if (cleanUrl.isNotEmpty()) {
-                            val cleanName = inputRemarks.trim().ifEmpty { "Subscription " + (subs.size + 1) }
-                            val existing = editingSub
-                            if (existing == null) {
-                                subs.add(
-                                    SubscriptionItem(
-                                        id = System.currentTimeMillis().toString(),
-                                        remarks = cleanName,
-                                        url = cleanUrl
-                                    )
-                                )
-                            } else {
-                                val idx = subs.indexOfFirst { it.id == existing.id }
-                                if (idx != -1) {
-                                    subs[idx] = existing.copy(remarks = cleanName, url = cleanUrl)
-                                }
-                            }
-                            SubscriptionManager.saveSubscriptions(context, subs)
-                            showAddOrEditDialog = false
-                        }
-                    }
+                KpcSculptedPrimaryButton(
+                    label = if (isFa) "ذخیره" else "Save",
+                    icon = Icons.Rounded.Check,
+                    colorStart = Color(0xFF10B981),
+                    colorEnd = Color(0xFF059669),
+                    modifier = Modifier.weight(1.25f)
                 ) {
-                    Text(if (isFa) "ذخیره" else "Save", color = Color(0xFF14B8A6), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddOrEditDialog = false }) {
-                    Text(if (isFa) "انصراف" else "Cancel", color = AppTheme.GrayMuted)
+                    val cleanUrl = SubscriptionManager.sanitizeSubscriptionUrl(inputUrl)
+                    if (cleanUrl.isNotEmpty()) {
+                        val cleanName = inputRemarks.trim().ifEmpty { "Subscription " + (subs.size + 1) }
+                        val existing = editingSub
+                        if (existing == null) {
+                            subs.add(
+                                SubscriptionItem(
+                                    id = System.currentTimeMillis().toString(),
+                                    remarks = cleanName,
+                                    url = cleanUrl
+                                )
+                            )
+                        } else {
+                            val idx = subs.indexOfFirst { it.id == existing.id }
+                            if (idx != -1) {
+                                subs[idx] = existing.copy(remarks = cleanName, url = cleanUrl)
+                            }
+                        }
+                        SubscriptionManager.saveSubscriptions(context, subs)
+                        showAddOrEditDialog = false
+                    }
                 }
             }
-        )
+        }
     }
 }

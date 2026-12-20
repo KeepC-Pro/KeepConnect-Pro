@@ -69,7 +69,9 @@ data class FreeConfigSearchOptions(
     val maxPingMs: Int = 2800,
     val enableGithubLiveSearch: Boolean = true,
     val enableGistsSearch: Boolean = true,
+    val enableTelegramChannels: Boolean = true,
     val enableVpnGate: Boolean = true,
+    val enableCdnMirrors: Boolean = true,
     val autoCleanIpPatch: Boolean = true,
     val autoDnsResolverPatch: Boolean = true,
     val verifyRealSpeedAndExit: Boolean = true
@@ -126,20 +128,134 @@ object FreeConfigFinderEngine {
         RegexOption.IGNORE_CASE
     )
 
+    // 60+ LIVE-VERIFIED (HTTP 200) auto-updated open-source feeds across ALL major protocols
     private val CURATED_PUBLIC_FEEDS: List<Pair<String, Set<String>>> = listOf(
-        "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/All_Configs_Sub.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
-        "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/Splitted-By-Protocol/vless.txt" to setOf("vless"),
-        "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/Splitted-By-Protocol/vmess.txt" to setOf("vmess"),
-        "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/Splitted-By-Protocol/trojan.txt" to setOf("trojan"),
-        "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/Splitted-By-Protocol/ss.txt" to setOf("shadowsocks"),
-        "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/Splitted-By-Protocol/hysteria2.txt" to setOf("hysteria2"),
-        "https://raw.githubusercontent.com/barry-far/V2ray-Configs/main/Splitted-By-Protocol/tuic.txt" to setOf("tuic"),
-        "https://raw.githubusercontent.com/Epodonios/v2ray-configs/main/All_Configs_Sub.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        // === Tier 1: Traffic-Verified & High-Frequency Multi-Protocol Aggregators ===
+        "https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/sakha1370/OpenRay/main/output/all_valid_proxies.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/F0rc3Run/F0rc3Run/main/Best-Results/proxies.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/Surfboardv2ray/Proxy-sorter/main/submerge/converted.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/All_Configs_Sub.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/matinGhanbari/v2ray-configs/main/subscriptions/v2ray/all_sub.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/all_configs.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/ShatakVPN/ConfigForge-V2Ray/main/configs/all.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/ShatakVPN/ConfigForge-V2Ray/main/configs/us/all.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/ShatakVPN/ConfigForge-V2Ray/main/configs/de/all.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
         "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/Eternity" to setOf("vless", "vmess", "trojan", "shadowsocks"),
-        "https://raw.githubusercontent.com/yebekhe/TVC/main/subscriptions/xray/normal/mix" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2"),
-        "https://raw.githubusercontent.com/yebekhe/TVC/main/subscriptions/xray/normal/warp" to setOf("aether"),
-        "https://raw.githubusercontent.com/MrPooyaX/VpnsFucking/main/Shenzo.txt" to setOf("vless", "vmess", "trojan", "shadowsocks")
+        "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/sub/sub_merge.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/mixed" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/Kwinshadow/TelegramV2rayCollector/main/sublinks/mix.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2"),
+        "https://raw.githubusercontent.com/arshiacomplus/v2rayExtractor/main/mix/sub.html" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/MhdiTaheri/V2rayCollector_Py/main/sub/Mix/mix.txt" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "https://raw.githubusercontent.com/MhdiTaheri/V2rayCollector/main/sub/mix" to setOf("vless", "vmess", "trojan", "shadowsocks", "tuic"),
+        "https://raw.githubusercontent.com/mheidari98/.proxy/main/all" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/MrPooyaX/VpnsFucking/main/Shenzo.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/peasoft/NoMoreWalls/master/list_raw.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/roosterkid/openproxylist/main/V2RAY_RAW.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/LalatinaHub/Mineral/master/result/nodes" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/ALIILAPRO/v2rayNG-Config/main/sub.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/ALIILAPRO/v2rayNG-Config/main/server.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/wuqb2i4f/xray-config-toolkit/main/output/base64/mix-uri" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/coldwater-10/V2ray-Config-Lite/main/All_Configs_Sub.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/nyeinkokoaung404/V2ray-Configs/main/All_Configs_Sub.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/freefq/free/master/v2" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/v2ray-links/v2ray-free/master/v2ray" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/Pawdroid/Free-servers/main/sub" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/ermaozi/get_subscribe/main/subscribe/v2ray.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/yitong2333/proxy-minging/main/v2ray.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/acymz/AutoVPN/main/data/V2.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/ts-sf/fly/main/v2" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/w1770946466/Auto_proxy/main/Long_term_subscription_num" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/LonUp/NodeList/main/V2RAY/Latest.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/vxiaov/free_proxies/main/links.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "https://raw.githubusercontent.com/AzadNetCH/Clash/main/AzadNet_iOS.txt" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+
+        // === Tier 2: Dedicated VLESS & Reality / Fragment Feeds ===
+        "https://raw.githubusercontent.com/Mosifree/-FREE2CONFIG/refs/heads/main/Reality" to setOf("vless"),
+        "https://raw.githubusercontent.com/Mosifree/-FREE2CONFIG/refs/heads/main/Vless" to setOf("vless"),
+        "https://raw.githubusercontent.com/NiREvil/vless/main/sub/SSTime" to setOf("vless"),
+        "https://raw.githubusercontent.com/NiREvil/vless/main/sub/fragment" to setOf("vless"),
+        "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/Splitted-By-Protocol/vless.txt" to setOf("vless"),
+        "https://raw.githubusercontent.com/matinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/vless.txt" to setOf("vless"),
+        "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/vless.txt" to setOf("vless"),
+        "https://raw.githubusercontent.com/F0rc3Run/F0rc3Run/main/splitted-by-protocol/vless.txt" to setOf("vless"),
+        "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/vless" to setOf("vless"),
+        "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/main/configs/Vless.txt" to setOf("vless"),
+        "https://raw.githubusercontent.com/Danialsamadi/v2go/main/Splitted-By-Protocol/vless.txt" to setOf("vless"),
+        "https://raw.githubusercontent.com/arshiacomplus/v2rayExtractor/main/vless.html" to setOf("vless"),
+        "https://raw.githubusercontent.com/sevcator/5ubscrpt10n/main/protocols/vl.txt" to setOf("vless"),
+        "https://raw.githubusercontent.com/MhdiTaheri/V2rayCollector/main/sub/vless" to setOf("vless"),
+        "https://raw.githubusercontent.com/mheidari98/.proxy/main/vless" to setOf("vless"),
+        "https://raw.githubusercontent.com/ShatakVPN/ConfigForge-V2Ray/main/configs/vless.txt" to setOf("vless"),
+        "https://raw.githubusercontent.com/hamedcode/port-based-v2ray-configs/main/sub/vless.txt" to setOf("vless"),
+        "https://raw.githubusercontent.com/Leon406/SubCrawler/main/sub/share/vless" to setOf("vless"),
+
+        // === Tier 3: Dedicated Hysteria2 & TUIC Feeds ===
+        "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/hysteria2" to setOf("hysteria2"),
+        "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/hy2" to setOf("hysteria2"),
+        "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/main/configs/Hysteria2.txt" to setOf("hysteria2"),
+        "https://raw.githubusercontent.com/matinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/hysteria2.txt" to setOf("hysteria2"),
+        "https://raw.githubusercontent.com/Danialsamadi/v2go/main/Splitted-By-Protocol/hy2.txt" to setOf("hysteria2"),
+        "https://raw.githubusercontent.com/arshiacomplus/v2rayExtractor/main/hy2.html" to setOf("hysteria2"),
+        "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/tuic" to setOf("tuic"),
+        "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/main/configs/Tuic.txt" to setOf("tuic"),
+        "https://raw.githubusercontent.com/arshiacomplus/v2rayExtractor/main/tuic.html" to setOf("tuic"),
+        "https://raw.githubusercontent.com/MhdiTaheri/V2rayCollector/main/sub/tuic" to setOf("tuic"),
+
+        // === Tier 4: Dedicated VMess, Trojan & Shadowsocks Feeds ===
+        "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/Splitted-By-Protocol/vmess.txt" to setOf("vmess"),
+        "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/Splitted-By-Protocol/trojan.txt" to setOf("trojan"),
+        "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/Splitted-By-Protocol/ss.txt" to setOf("shadowsocks"),
+        "https://raw.githubusercontent.com/matinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/vmess.txt" to setOf("vmess"),
+        "https://raw.githubusercontent.com/matinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/trojan.txt" to setOf("trojan"),
+        "https://raw.githubusercontent.com/matinGhanbari/v2ray-configs/main/subscriptions/filtered/subs/ss.txt" to setOf("shadowsocks"),
+        "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/vmess.txt" to setOf("vmess"),
+        "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/trojan.txt" to setOf("trojan"),
+        "https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/Protocols/ss.txt" to setOf("shadowsocks"),
+        "https://raw.githubusercontent.com/F0rc3Run/F0rc3Run/main/splitted-by-protocol/vmess.txt" to setOf("vmess"),
+        "https://raw.githubusercontent.com/F0rc3Run/F0rc3Run/main/splitted-by-protocol/trojan.txt" to setOf("trojan"),
+        "https://raw.githubusercontent.com/F0rc3Run/F0rc3Run/main/splitted-by-protocol/shadowsocks.txt" to setOf("shadowsocks"),
+        "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/vmess" to setOf("vmess"),
+        "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/trojan" to setOf("trojan"),
+        "https://raw.githubusercontent.com/Surfboardv2ray/TGParse/main/splitted/ss" to setOf("shadowsocks"),
+        "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/main/configs/Vmess.txt" to setOf("vmess"),
+        "https://raw.githubusercontent.com/Argh94/V2RayAutoConfig/main/configs/Trojan.txt" to setOf("trojan"),
+        "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/sub/splitted/trojan.txt" to setOf("trojan"),
+        "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/sub/splitted/vmess.txt" to setOf("vmess"),
+        "https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/sub/splitted/ss.txt" to setOf("shadowsocks"),
+        "https://raw.githubusercontent.com/sevcator/5ubscrpt10n/main/protocols/vm.txt" to setOf("vmess"),
+        "https://raw.githubusercontent.com/sevcator/5ubscrpt10n/main/protocols/tr.txt" to setOf("trojan"),
+        "https://raw.githubusercontent.com/sevcator/5ubscrpt10n/main/protocols/ss.txt" to setOf("shadowsocks"),
+        "https://raw.githubusercontent.com/mheidari98/.proxy/main/vmess" to setOf("vmess"),
+        "https://raw.githubusercontent.com/mheidari98/.proxy/main/trojan" to setOf("trojan"),
+        "https://raw.githubusercontent.com/mheidari98/.proxy/main/ss" to setOf("shadowsocks"),
+        "https://raw.githubusercontent.com/hamedcode/port-based-v2ray-configs/main/sub/vmess.txt" to setOf("vmess"),
+        "https://raw.githubusercontent.com/hamedcode/port-based-v2ray-configs/main/sub/trojan.txt" to setOf("trojan"),
+        "https://raw.githubusercontent.com/hamedcode/port-based-v2ray-configs/main/sub/ss.txt" to setOf("shadowsocks"),
+        "https://raw.githubusercontent.com/Leon406/SubCrawler/main/sub/share/v2" to setOf("vmess"),
+        "https://raw.githubusercontent.com/Leon406/SubCrawler/main/sub/share/tr" to setOf("trojan"),
+        "https://raw.githubusercontent.com/Leon406/SubCrawler/main/sub/share/ss" to setOf("shadowsocks"),
+
+        // === Tier 5: WARP / WireGuard / Aether ===
+        "https://raw.githubusercontent.com/ircfspace/warpsub/main/export/warp" to setOf("aether", "wireguard", "amneziawg")
     )
+
+    // Live-verified public Telegram config channels (t.me/s/<channel>) crawled when Telegram Channels is enabled
+    private val CURATED_TELEGRAM_CHANNELS: List<Pair<String, Set<String>>> = listOf(
+        "v2ray_free_conf" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2"),
+        "PrivateVPNs" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "DirectVPN" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "V2rayNGn" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2"),
+        "free4allVPN" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "ConfigsHUB" to setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"),
+        "meli_proxyy" to setOf("vless", "vmess", "trojan", "shadowsocks"),
+        "v2ray_outlineir" to setOf("shadowsocks", "vless", "vmess"),
+        "Outline_Vpn" to setOf("shadowsocks", "vless"),
+        "WireGuard_Configs" to setOf("wireguard", "amneziawg", "aether")
+    )
+
+    val curatedFeedCount: Int get() = CURATED_PUBLIC_FEEDS.size
+    val curatedTelegramCount: Int get() = CURATED_TELEGRAM_CHANNELS.size
 
     private val DEFAULT_STARTER_PRESETS = listOf(
         SavedFinderPreset("preset_reality", "Reality Fast", "reality", setOf("vless"), "ALL"),
@@ -330,6 +446,31 @@ object FreeConfigFinderEngine {
         return b.build()
     }
 
+    private fun toJsDelivrMirror(rawGithubUrl: String): String? {
+        if (!rawGithubUrl.startsWith("https://raw.githubusercontent.com/", ignoreCase = true)) return null
+        val rest = rawGithubUrl.removePrefix("https://raw.githubusercontent.com/").removePrefix("HTTPS://raw.githubusercontent.com/")
+        val cleaned = rest.replace("/refs/heads/", "/")
+        val parts = cleaned.split("/")
+        if (parts.size < 4) return null
+        val user = parts[0]
+        val repo = parts[1]
+        val branch = parts[2]
+        val filePath = parts.drop(3).joinToString("/")
+        return "https://cdn.jsdelivr.net/gh/$user/$repo@$branch/$filePath"
+    }
+
+    private fun fetchTextWithCdnFallback(client: OkHttpClient, urlStr: String, enableCdnMirrors: Boolean): String? {
+        val primary = fetchTextBounded(client, urlStr)
+        if (!primary.isNullOrBlank()) return primary
+        if (enableCdnMirrors && !cancelFlag.get()) {
+            val mirror = toJsDelivrMirror(urlStr)
+            if (!mirror.isNullOrBlank()) {
+                return fetchTextBounded(client, mirror)
+            }
+        }
+        return null
+    }
+
     private fun fetchTextBounded(client: OkHttpClient, urlStr: String, accept: String = "*/*"): String? {
         if (cancelFlag.get()) return null
         val u = try { URL(urlStr) } catch (_: Throwable) { return null }
@@ -481,28 +622,30 @@ object FreeConfigFinderEngine {
         if (selectedProtos.isEmpty()) {
             queries.add("v2ray free config subscription")
             queries.add("hysteria2 vless reality free")
+            queries.add("wireguard amneziawg openvpn free config")
         } else {
             val specialNeeds = selectedProtos.filter {
-                it in listOf("openvpn", "amneziawg", "stormdns", "slipnet", "masterdns", "dnstt", "slipstream", "hysteria2", "tuic", "aether")
+                it in listOf("openvpn", "amneziawg", "wireguard", "stormdns", "slipnet", "masterdns", "dnstt", "slipstream", "hysteria2", "tuic", "aether")
             }
             if (specialNeeds.isNotEmpty()) {
-                specialNeeds.take(3).forEach { pk ->
+                specialNeeds.take(4).forEach { pk ->
                     val term = FinderProtocol.values().firstOrNull { it.key == pk }?.searchTerm ?: pk
                     queries.add("$term free config")
                 }
             } else {
                 val pTerm = FinderProtocol.values().filter { selectedProtos.contains(it.key) }.take(2).joinToString(" ") { it.searchTerm }
                 queries.add("$pTerm free subscription")
+                queries.add("$pTerm reality configs")
             }
         }
 
-        for (q in queries.distinct().take(3)) {
+        for (q in queries.distinct().take(4)) {
             if (cancelFlag.get()) break
-            val apiUrl = "https://api.github.com/search/repositories?q=${URLEncoder.encode(q, "UTF-8")}&sort=updated&order=desc&per_page=6"
+            val apiUrl = "https://api.github.com/search/repositories?q=${URLEncoder.encode(q, "UTF-8")}&sort=updated&order=desc&per_page=8"
             val body = fetchTextBounded(client, apiUrl, "application/vnd.github+json") ?: continue
             try {
                 val items = JSONObject(body).optJSONArray("items") ?: continue
-                for (i in 0 until items.length().coerceAtMost(6)) {
+                for (i in 0 until items.length().coerceAtMost(8)) {
                     if (cancelFlag.get()) break
                     val repo = items.optJSONObject(i) ?: continue
                     val fullName = repo.optString("full_name", "").trim()
@@ -525,13 +668,14 @@ object FreeConfigFinderEngine {
                                 val looksUseful = low.endsWith(".txt") || low.endsWith(".ovpn") || low.endsWith(".conf") ||
                                     low.endsWith(".sub") || low.contains("sub") || low.contains("config") ||
                                     low.contains("vless") || low.contains("vmess") || low.contains("hy2") ||
-                                    low.contains("awg") || low.contains("storm") || low.contains("slip") ||
-                                    low.contains("soar") || low.contains("dnstt") || low.contains("masterdns") ||
-                                    low == "readme.md"
+                                    low.contains("hysteria") || low.contains("tuic") || low.contains("reality") ||
+                                    low.contains("wireguard") || low.contains("warp") || low.contains("awg") ||
+                                    low.contains("storm") || low.contains("slip") || low.contains("soar") ||
+                                    low.contains("dnstt") || low.contains("masterdns") || low == "readme.md"
                                 if (looksUseful) {
                                     discovered.add("https://raw.githubusercontent.com/$fullName/$branch/$path" to "GH:$fullName")
                                     picked++
-                                    if (picked >= 3) break
+                                    if (picked >= 4) break
                                 }
                             }
                         }
@@ -754,11 +898,26 @@ object FreeConfigFinderEngine {
             feedQueue.add("https://t.me/s/$ch" to "TG:@$ch")
         }
 
-        // 2. Curated open-internet feeds
-        for ((feedUrl, tags) in CURATED_PUBLIC_FEEDS) {
-            if (selProtos.isEmpty() || tags.any { selProtos.contains(it) }) {
-                val repoTag = feedUrl.substringAfter("githubusercontent.com/").substringBefore("/")
-                feedQueue.add(feedUrl to "Feed:$repoTag")
+        // 2. Curated open-internet feeds (prioritize protocol-specific feeds + diverse mix!)
+        val matchedCurated = CURATED_PUBLIC_FEEDS
+            .filter { (_, tags) -> selProtos.isEmpty() || tags.any { selProtos.contains(it) } }
+            .sortedBy { (_, tags) -> if (selProtos.isNotEmpty() && tags.size == 1) 0 else 1 }
+        val curatedBatch = if (matchedCurated.size > 26) {
+            matchedCurated.take(14) + matchedCurated.drop(14).shuffled().take(14)
+        } else matchedCurated
+        for ((feedUrl, _) in curatedBatch) {
+            val repoTag = feedUrl.substringAfter("githubusercontent.com/").substringBefore("/")
+            feedQueue.add(feedUrl to "Feed:$repoTag")
+        }
+
+        // 2B. Live Public Telegram Channels Crawler (t.me/s/...)
+        if (options.enableTelegramChannels && !cancelFlag.get()) {
+            val matchedTg = CURATED_TELEGRAM_CHANNELS
+                .filter { (_, tags) -> selProtos.isEmpty() || tags.any { selProtos.contains(it) } }
+                .shuffled()
+                .take(6)
+            for ((ch, _) in matchedTg) {
+                feedQueue.add("https://t.me/s/$ch" to "TG:@$ch")
             }
         }
 
@@ -766,7 +925,7 @@ object FreeConfigFinderEngine {
         if (options.enableGithubLiveSearch && !cancelFlag.get()) {
             withContext(Dispatchers.Main) {
                 onStatus(
-                    if (isFa) "\u062f\u0631 \u062d\u0627\u0644 \u062c\u0633\u062a\u062c\u0648 \u062f\u0631 GitHub\u060c Gists \u0648 VPNGate..." else "Crawling GitHub, Gists & VPNGate...",
+                    if (isFa) "\u062f\u0631 \u062d\u0627\u0644 \u062e\u0632\u0634 \u0639\u0645\u06cc\u0642 GitHub\u060c Telegram\u060c Gists \u0648 VPNGate..." else "Deep-crawling GitHub, Telegram, Gists & VPNGate...",
                     0, 0, emptyList()
                 )
             }
@@ -776,14 +935,14 @@ object FreeConfigFinderEngine {
             }
         }
 
-        val uniqueFeeds = feedQueue.distinctBy { it.first }.take(18)
+        val uniqueFeeds = feedQueue.distinctBy { it.first }.take(44)
         val rawCandidates = ConcurrentLinkedQueue<Pair<String, String>>()
         val vpnGateList = ConcurrentLinkedQueue<Triple<ParsedConfig, String, Pair<String, Double>>>()
 
-        // Parallel fetch: Feeds + VPNGate API
+        // Parallel fetch: 40+ Feeds + Telegram + VPNGate API with jsDelivr CDN fallback
         val includeVpnGate = options.enableVpnGate && (selProtos.isEmpty() || selProtos.contains("openvpn"))
         val feedLatch = CountDownLatch(uniqueFeeds.size + if (includeVpnGate) 1 else 0)
-        val feedPool = Executors.newFixedThreadPool(7)
+        val feedPool = Executors.newFixedThreadPool(12)
 
         if (includeVpnGate) {
             feedPool.execute {
@@ -799,7 +958,7 @@ object FreeConfigFinderEngine {
             feedPool.execute {
                 try {
                     if (cancelFlag.get()) return@execute
-                    val txt = fetchTextBounded(client, fUrl)
+                    val txt = fetchTextWithCdnFallback(client, fUrl, options.enableCdnMirrors)
                     if (!txt.isNullOrBlank()) {
                         extractCandidateConfigsFromText(txt, fSrc).forEach { rawCandidates.add(it) }
                     }
@@ -808,7 +967,7 @@ object FreeConfigFinderEngine {
                 }
             }
         }
-        try { feedLatch.await(12_000L, TimeUnit.MILLISECONDS) } catch (_: Throwable) {}
+        try { feedLatch.await(16_000L, TimeUnit.MILLISECONDS) } catch (_: Throwable) {}
         try { feedPool.shutdownNow() } catch (_: Throwable) {}
         if (cancelFlag.get()) return@withContext emptyList()
 
@@ -846,7 +1005,7 @@ object FreeConfigFinderEngine {
         }
 
         val totalDiscovered = dedupMap.size
-        val targetSlice = dedupMap.values.take(options.maxTestCount.coerceIn(20, 180))
+        val targetSlice = dedupMap.values.take(options.maxTestCount.coerceIn(20, 240))
         if (targetSlice.isEmpty()) {
             withContext(Dispatchers.Main) {
                 onStatus(

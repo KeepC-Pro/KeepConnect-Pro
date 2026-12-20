@@ -31,6 +31,7 @@ import javax.net.ssl.X509TrustManager
 object CoreBridge {
   fun getActiveSocks5Port(): Int {
     return when {
+      FirefoxVpnEngine.isRunning && FirefoxVpnEngine.activeLocalPort in 1024..65535 -> FirefoxVpnEngine.activeLocalPort
       OperaVpnEngine.isRunning && OperaVpnEngine.activeLocalPort in 1024..65535 -> OperaVpnEngine.activeLocalPort
       SshTunnelBridge.isRunning && SshTunnelBridge.activeLocalPort in 1024..65535 -> SshTunnelBridge.activeLocalPort
       AetherBridge.isAetherActive && AetherBridge.activeSocksPort in 1024..65535 -> AetherBridge.activeSocksPort
@@ -1451,7 +1452,7 @@ object CoreBridge {
                 lastError = "Invalid Firefox VPN config"
                 return false
             }
-            val fxPort = FirefoxVpnEngine.start(null, parsedFx)
+            val fxPort = FirefoxVpnEngine.start(TunnelVpnService.getActiveVpnService(), parsedFx)
             if (fxPort <= 0) {
                 lastError = FirefoxVpnEngine.lastError.ifBlank { "Firefox VPN failed to start" }
                 return false

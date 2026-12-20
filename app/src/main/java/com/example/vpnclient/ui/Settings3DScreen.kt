@@ -72,7 +72,7 @@ import com.example.vpnclient.service.TunnelVpnService
 import java.util.Locale
 
 // ==================== 3D PALETTE TOKENS ====================
-private object S3D {
+internal object S3D {
     val cyan = Color(0xFF06B6D4)
     val teal = Color(0xFF14B8A6)
     val emerald = Color(0xFF10B981)
@@ -149,7 +149,7 @@ private object S3D {
 // ==================== 3D REUSABLE PRIMITIVES ====================
 
 @Composable
-private fun Settings3DCard(
+internal fun Settings3DCard(
     accent: Color,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
@@ -193,7 +193,7 @@ private fun Settings3DCard(
 }
 
 @Composable
-private fun Settings3DIconOrb(
+internal fun Settings3DIconOrb(
     icon: ImageVector,
     colorStart: Color,
     colorEnd: Color,
@@ -233,7 +233,7 @@ private fun Settings3DIconOrb(
 }
 
 @Composable
-private fun Settings3DSectionHeader(
+internal fun Settings3DSectionHeader(
     title: String,
     subtitle: String,
     icon: ImageVector,
@@ -256,7 +256,7 @@ private fun Settings3DSectionHeader(
 }
 
 @Composable
-private fun Settings3DSwitch(
+internal fun Settings3DSwitch(
     checked: Boolean,
     accentStart: Color,
     accentEnd: Color,
@@ -320,7 +320,7 @@ private fun Settings3DSwitch(
 }
 
 @Composable
-private fun Settings3DToggleRow(
+internal fun Settings3DToggleRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -382,7 +382,7 @@ private fun Settings3DToggleRow(
 }
 
 @Composable
-private fun Settings3DKeycap(
+internal fun Settings3DKeycap(
     label: String,
     subLabel: String = "",
     selected: Boolean,
@@ -452,7 +452,7 @@ private fun Settings3DKeycap(
 }
 
 @Composable
-private fun Settings3DSubDivider() {
+internal fun Settings3DSubDivider() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -980,11 +980,10 @@ fun Settings3DScreen(
 
     val showTwoCol = matchSet("use two column layout", "two column", "column", "grid", "دو ستونه", strings["two_col_title"] ?: "")
     val showLang = matchSet("language", "fa", "en", "زبان", strings["lang_label"] ?: "")
-    val showTheme = matchSet("theme", "dark", "light", "auto", "keeptheme", "keep", "flower", "پوسته", strings["theme_label"] ?: "")
+    val showTheme = matchSet("theme", "dark", "light", "auto", "keep", "flower", "aurora", "پوسته", strings["theme_label"] ?: "")
     val showAutoConn = matchSet("auto-connect on boot", "auto connect", "boot", strings["auto_connect"] ?: "")
-    val showNotifPref = matchSet("notification", "alert", "toast", "اعلان", "نوتیفیکیشن")
     val showUiSection = (sq.isNotEmpty() || activeCat == "ALL" || activeCat == "UI") &&
-        (showTwoCol || showLang || showTheme || showAutoConn || showNotifPref)
+        (showTwoCol || showLang || showTheme || showAutoConn)
 
     @Composable
     fun s3dTfColors(accent: Color = S3D.cyan) = OutlinedTextFieldDefaults.colors(
@@ -1042,7 +1041,7 @@ fun Settings3DScreen(
                             )
                             Column {
                                 Text(
-                                    text = if (isFa) "مرکز کنترل هوشمند 3D" else "KeepConnect 3D Control Deck",
+                                    text = if (isFa) "مرکز کنترل هوشمند" else "KeepConnect Control Deck",
                                     color = S3D.textPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Black
@@ -1089,7 +1088,7 @@ fun Settings3DScreen(
                             Triple("VPN", if (isFa) "تونل و MTU" else "VPN & MTU", S3D.teal),
                             Triple("NET", if (isFa) "شبکه و امنیت" else "Network", S3D.emerald),
                             Triple("CORE", if (isFa) "هسته و DPI" else "Core & DPI", S3D.violet),
-                            Triple("UI", if (isFa) "ظاهر و اعلان" else "UI & Alerts", S3D.amber)
+                            Triple("UI", if (isFa) "ظاهر و زبان" else "Appearance", S3D.amber)
                         ).forEach { (cKey, cLabel, cAccent) ->
                             val isSel = activeCat == cKey
                             Settings3DKeycap(
@@ -1857,11 +1856,11 @@ fun Settings3DScreen(
                 }
             }
 
-            // ==================== 4. APPEARANCE, SYSTEM & 3D NOTIFICATIONS ====================
+            // ==================== 4. APPEARANCE & SYSTEM ====================
             if (showUiSection) {
                 Settings3DSectionHeader(
                     title = strings["sec_ui"] ?: "UI Setting",
-                    subtitle = if (isFa) "پوسته 3D، زبان برنامه، اعلان‌ها و اتصال خودکار" else "3D Theme, Language, Notifications & Auto-Boot",
+                    subtitle = if (isFa) "پوسته، زبان برنامه و اتصال خودکار" else "Theme, Language & Auto-Boot",
                     icon = Icons.Rounded.Palette,
                     colorStart = S3D.amber,
                     colorEnd = S3D.coral
@@ -1871,7 +1870,7 @@ fun Settings3DScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             Text(text = strings["theme_label"] ?: "Theme", color = S3D.textPrimary, fontSize = 12.4.sp, fontWeight = FontWeight.ExtraBold)
 
-                            // Featured Custom KeepTheme 3D Flower-of-Life Showcase Card
+                            // Featured Signature Flower-of-Life Theme Card
                             val isKeepSel = currentThemeMode == ThemeMode.KEEP_THEME
                             Box(
                                 modifier = Modifier
@@ -1889,7 +1888,7 @@ fun Settings3DScreen(
                                         onThemeModeChange(ThemeMode.KEEP_THEME)
                                         LocalSettings.setString(context, LocalSettings.KEY_THEME_MODE, ThemeMode.KEEP_THEME.name)
                                         TunnelVpnService.refreshNotification(context)
-                                        onShowSavedPill("KeepTheme 3D ✦")
+                                        onShowSavedPill(if (isFa) "پوسته اختصاصی فعال شد ✦" else "Signature Theme Active ✦")
                                     }
                             ) {
                                 Row(
@@ -1924,7 +1923,7 @@ fun Settings3DScreen(
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(
-                                                text = "KeepTheme",
+                                                text = if (isFa) "پوسته گل حیات" else "Sacred Aurora",
                                                 color = KeepThemePalette.SacredGoldSoft,
                                                 fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.Black
@@ -1936,7 +1935,7 @@ fun Settings3DScreen(
                                                     .padding(horizontal = 5.5.dp, vertical = 1.5.dp)
                                             ) {
                                                 Text(
-                                                    text = "3D FLOWER",
+                                                    text = if (isFa) "اختصاصی" else "PRO",
                                                     color = Color(0xFF0A0618),
                                                     fontSize = 7.8.sp,
                                                     fontWeight = FontWeight.Black,
@@ -1945,7 +1944,7 @@ fun Settings3DScreen(
                                             }
                                         }
                                         Text(
-                                            text = if (isFa) "تم اختصاصی سه‌بعدی با هندسه زنده گل حیات و رنگ طلایی-آمتیست" else "Custom 3D Sacred Flower of Life × Gold & Aurora Theme",
+                                            text = if (isFa) "هندسه زنده گل حیات با طیف طلایی و شفق قطبی" else "Living Flower of Life × Gold & Aurora Theme",
                                             color = KeepThemePalette.LavenderMuted,
                                             fontSize = 9.5.sp
                                         )
@@ -2040,78 +2039,6 @@ fun Settings3DScreen(
                             onAutoConnectChange(it)
                             LocalSettings.setBoolean(context, LocalSettings.KEY_AUTO_CONNECT, it)
                             onShowSavedPill(if (isFa) "اتصال خودکار: ${if (it) "روشن" else "خاموش"}" else "Auto-Connect: ${if (it) "ON" else "OFF"}")
-                        }
-                    }
-
-                    if (showNotifPref) {
-                        Settings3DSubDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(S3D.wellBg)
-                                .border(0.9.dp, S3D.amber.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
-                                .padding(horizontal = 11.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                                modifier = Modifier.weight(1f).padding(end = 6.dp)
-                            ) {
-                                Settings3DIconOrb(
-                                    icon = Icons.Rounded.NotificationsActive,
-                                    colorStart = S3D.amber,
-                                    colorEnd = S3D.coral,
-                                    size = 30.dp,
-                                    iconSize = 16.dp
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (isFa) "اعلان‌های 3D و نوتیفیکیشن سیستم" else "3D Alerts & System Notification",
-                                        color = S3D.textPrimary,
-                                        fontSize = 11.4.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                    Text(
-                                        text = if (isFa) "مدیریت کانال اعلان اندروید یا پیش‌نمایش اعلان 3D" else "Manage Android channel or preview 3D toast",
-                                        color = S3D.textMuted,
-                                        fontSize = 9.4.sp
-                                    )
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Settings3DKeycap(
-                                    label = if (isFa) "تست" else "Test",
-                                    selected = true,
-                                    accentStart = S3D.cyan,
-                                    accentEnd = S3D.emerald,
-                                    modifier = Modifier.width(46.dp)
-                                ) {
-                                    onShowSavedPill(if (isFa) "اعلان 3D جدید فعال است" else "3D Notification Active")
-                                }
-                                Settings3DKeycap(
-                                    label = if (isFa) "سیستم" else "OS",
-                                    selected = false,
-                                    accentStart = S3D.amber,
-                                    accentEnd = S3D.coral,
-                                    modifier = Modifier.width(50.dp)
-                                ) {
-                                    try {
-                                        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                            }
-                                        } else {
-                                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                                data = Uri.parse("package:${context.packageName}")
-                                            }
-                                        }
-                                        context.startActivity(intent)
-                                    } catch (_: Throwable) {}
-                                }
-                            }
                         }
                     }
                 }

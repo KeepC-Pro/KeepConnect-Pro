@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $projectRoot
 
@@ -47,11 +47,11 @@ Write-Host "Current version: $curName (versionCode=$curCode)" -ForegroundColor C
 $verIn = (Read-Host "New versionName [Enter for $suggestedName]").Trim()
 $finalName = if ([string]::IsNullOrWhiteSpace($verIn)) { $suggestedName } else { $verIn }
 
-$defaultChgFa = [regex]::Unescape("\u0631\u0641\u0639 \u0628\u0631\u062e\u06cc \u0628\u0627\u06af\u200c\u0647\u0627\u060c \u0628\u0647\u06cc\u0646\u0647\u200c\u0633\u0627\u0632\u06cc \u0645\u0635\u0631\u0641 \u0628\u0627\u062a\u0631\u06cc\u060c \u0628\u0647\u0628\u0648\u062f \u0633\u0631\u0639\u062a \u0648 \u0627\u0633\u06a9\u0646\u0631\u0647\u0627")
+$defaultChgFa = [regex]::Unescape("\u0631\u0641\u0639 \u06a9\u0627\u0645\u0644 \u067e\u06cc\u0646\u06af \u0648 \u0627\u062a\u0635\u0627\u0644 Firefox VPN \u0628\u0627 \u0644\u0648\u06af\u0648\u06cc \u0631\u0633\u0645\u06cc \u0648 \u0627\u0641\u0632\u0648\u062f\u0646 \u0647\u0645\u0647\u060c \u0646\u0645\u0627\u06cc\u0634 \u062d\u062c\u0645 \u0648\u0627\u0642\u0639\u06cc 50 \u06af\u06cc\u06af\u060c \u0631\u0641\u0639 \u0642\u0637\u0639\u06cc Riseup VPN\u060c \u0628\u0647\u06cc\u0646\u0647\u200c\u0633\u0627\u0632\u06cc \u0633\u0631\u0639\u062a \u0644\u0648\u062f\u060c \u0633\u0648\u06cc\u06cc\u0686 \u06a9\u0627\u0646\u0641\u06cc\u06af \u0648 \u0628\u0627\u062a\u0631\u06cc")
 $chgFaIn = (Read-Host "Persian changelog (separate items with comma) [Enter for default]").Trim()
 $chgFa = if ([string]::IsNullOrWhiteSpace($chgFaIn)) { $defaultChgFa } else { $chgFaIn }
 $chgEnIn = (Read-Host "English changelog (e.g. Fixes some bugs, Battery optimization) [Enter for default]").Trim()
-$chgEn = if ([string]::IsNullOrWhiteSpace($chgEnIn)) { "Fixes some bugs, Battery optimization, Faster connection & scanners" } else { $chgEnIn }
+$chgEn = if ([string]::IsNullOrWhiteSpace($chgEnIn)) { "Fixed Firefox VPN ping/connect/50GB quota + official logo & Add All, fixed Riseup VPN fetch, faster startup & battery optimization" } else { $chgEnIn }
 
 $gradleText = [regex]::Replace($gradleText, 'versionCode\s*=\s*\d+', "versionCode = $nextCode", 1)
 $gradleText = [regex]::Replace($gradleText, 'versionName\s*=\s*"[^"]+"', "versionName = `"$finalName`"", 1)
@@ -63,6 +63,9 @@ $gradleTask = if ($isReleaseSigned) { "assembleRelease" } else { "assembleDebug"
 $variantDir = if ($isReleaseSigned) { "release" } else { "debug" }
 
 try {
+    if (-not $env:JAVA_HOME -and (Test-Path "C:\Program Files\Android\Android Studio\jbr")) {
+        $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+    }
     Write-Host "[...] Building ($gradleTask)..." -ForegroundColor Yellow
     & .\gradlew $gradleTask --no-configuration-cache
     if ($LASTEXITCODE -ne 0) { throw "Gradle build failed!" }

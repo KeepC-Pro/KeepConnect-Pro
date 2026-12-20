@@ -438,20 +438,19 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
             onDismissRequest = { AppLogger.showLogDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = Color(0xFF010B13)
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    // 1. Top Telemetry & Interactive Config Selector Header
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0xFF041320))
-                            .border(0.6.dp, Color(0xFF1E2D4A))
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+            com.example.vpnclient.ui.KpcSculptedBackdrop {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // 1. Top Telemetry & Interactive Config Selector Header (Sculpted Card)
+                    com.example.vpnclient.ui.Settings3DCard(accent = Color(0xFF2DD4BF)) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -707,6 +706,7 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                 }
                             }
                         }
+                    }
                     }
 
                     // 2. Single Uniform Toolbar Row: ALL | CORE | NET | WARN/ERR | Diag | Copy | Clear
