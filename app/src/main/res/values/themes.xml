@@ -1,0 +1,6 @@
+<resources>
+  <style name="Theme.KeepConnectPro" parent="android:Theme.Material.NoActionBar">
+    <item name="android:statusBarColor">#010B13</item>
+    <item name="android:navigationBarColor">#010B13</item>
+  </style>
+</resources>

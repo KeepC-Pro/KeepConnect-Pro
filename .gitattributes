@@ -1,0 +1,45 @@
+# ==============================================================================
+# KeepConnect Pro (KpC Pro) — Git & GitHub Linguist Language Detection Rules
+# ==============================================================================
+
+# Normalize text line endings cleanly across Windows & Linux CI
+* text=auto
+.gitattributes text eol=lf
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files & large prebuilt native/asset directories
+# Marking binary directories linguist-vendored=true lets GitHub Linguist skip
+# ~530 MB of compiled blobs immediately so language detection completes fast.
+*.so binary linguist-vendored=true
+*.aar binary linguist-vendored=true
+*.jar binary linguist-vendored=true
+*.dat binary linguist-vendored=true
+*.png binary
+*.webp binary
+*.jpg binary
+*.jks binary
+*.keystore binary
+app/libs/** linguist-vendored=true
+app/src/main/jniLibs/** linguist-vendored=true
+app/src/main/assets/** linguist-vendored=true
+
+# Force GitHub Linguist to detect all real languages used in this repository
+*.kt linguist-detectable=true
+*.kts linguist-detectable=true
+*.xml linguist-detectable=true
+*.js linguist-detectable=true
+*.mjs linguist-detectable=true
+*.ps1 linguist-detectable=true
+*.sh linguist-detectable=true
+gradlew linguist-language=Shell linguist-detectable=true linguist-vendored=false linguist-generated=false
+gradlew.bat linguist-language=Batchfile linguist-detectable=true linguist-vendored=false linguist-generated=false
+*.bat linguist-detectable=true linguist-vendored=false linguist-generated=false
+*.yml linguist-detectable=true
+*.yaml linguist-detectable=true
+*.toml linguist-detectable=true
+
+# Exclude generated/non-code logs if ever present
+*.log linguist-generated=true

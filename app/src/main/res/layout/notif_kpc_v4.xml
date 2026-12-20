@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/notif_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layoutDirection="ltr"
+    android:orientation="vertical"
+    android:background="@android:color/transparent"
+    android:paddingStart="0dp"
+    android:paddingEnd="4dp"
+    android:paddingTop="1dp"
+    android:paddingBottom="1dp">
+
+    <!-- Row 1: Pulsing Green Dot + Server Name + Clean Protocol Tag -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ViewFlipper
+            android:id="@+id/notif_pulse_flipper"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:layout_marginEnd="6dp"
+            android:autoStart="true"
+            android:flipInterval="650"
+            android:inAnimation="@android:anim/fade_in"
+            android:outAnimation="@android:anim/fade_out">
+
+            <ImageView
+                android:id="@+id/notif_pulse_img_a"
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/bg_notif_dot_pulse_bright" />
+
+            <ImageView
+                android:id="@+id/notif_pulse_img_b"
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/bg_notif_dot_pulse_dim" />
+        </ViewFlipper>
+
+        <TextView
+            android:id="@+id/notif_server_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Server"
+            android:textColor="@color/notif_text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/notif_proto_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_notif_proto_pill"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:paddingTop="1.5dp"
+            android:paddingBottom="1.5dp"
+            android:text="VLESS"
+            android:textColor="@color/notif_proto_text"
+            android:textSize="9.5sp"
+            android:textStyle="bold"
+            android:singleLine="true" />
+    </LinearLayout>
+
+    <!-- Row 2: PROXY Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="2.5dp"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/notif_proxy_label"
+            android:layout_width="46dp"
+            android:layout_height="wrap_content"
+            android:text="PROXY"
+            android:textColor="@color/notif_text_muted"
+            android:textSize="9.5sp"
+            android:textStyle="bold"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/notif_proxy_up"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="↑ 0 B/s"
+            android:textColor="@color/notif_text_secondary"
+            android:textSize="10sp"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/notif_proxy_down"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="↓ 0 B/s"
+            android:textColor="@color/notif_text_secondary"
+            android:textSize="10sp"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/notif_proxy_total"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="(0 B)"
+            android:textColor="@color/notif_text_muted"
+            android:textSize="9.5sp"
+            android:singleLine="true" />
+    </LinearLayout>
+
+    <!-- Row 3: DIRECT Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="1.5dp"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/notif_direct_label"
+            android:layout_width="46dp"
+            android:layout_height="wrap_content"
+            android:text="DIRECT"
+            android:textColor="@color/notif_text_muted"
+            android:textSize="9.5sp"
+            android:textStyle="bold"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/notif_direct_up"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="↑ 0 B/s"
+            android:textColor="@color/notif_text_secondary"
+            android:textSize="10sp"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/notif_direct_down"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="↓ 0 B/s"
+            android:textColor="@color/notif_text_secondary"
+            android:textSize="10sp"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/notif_direct_total"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="(0 B)"
+            android:textColor="@color/notif_text_muted"
+            android:textSize="9.5sp"
+            android:singleLine="true" />
+    </LinearLayout>
+
+    <!-- Row 4: Action Buttons -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="4dp"
+        android:weightSum="3"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/btn_notif_stop"
+            android:layout_width="0dp"
+            android:layout_height="25dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_notif_btn_stop"
+            android:gravity="center"
+            android:text="■ Stop"
+            android:textColor="@color/notif_btn_stop_text"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/btn_notif_reset"
+            android:layout_width="0dp"
+            android:layout_height="25dp"
+            android:layout_weight="1"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:background="@drawable/bg_notif_btn_restart"
+            android:gravity="center"
+            android:text="↻ Restart"
+            android:textColor="@color/notif_btn_restart_text"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/btn_notif_switch"
+            android:layout_width="0dp"
+            android:layout_height="25dp"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_notif_btn_switch"
+            android:gravity="center"
+            android:text="⇄ Switch"
+            android:textColor="@color/notif_btn_switch_text"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:singleLine="true" />
+    </LinearLayout>
+</LinearLayout>

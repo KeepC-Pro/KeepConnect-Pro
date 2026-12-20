@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notif_text_primary">#FFE2E8F0</color>
+    <color name="notif_text_secondary">#FFCBD5E1</color>
+    <color name="notif_text_muted">#FF94A3B8</color>
+    <color name="notif_proto_text">#FFCBD5E1</color>
+    <color name="notif_proto_bg">#1AFFFFFF</color>
+
+    <color name="notif_btn_stop_text">#FFF87171</color>
+    <color name="notif_btn_stop_bg">#24EF4444</color>
+    <color name="notif_btn_stop_stroke">#4DEF4444</color>
+
+    <color name="notif_btn_restart_text">#FF38BDF8</color>
+    <color name="notif_btn_restart_bg">#240EA5E9</color>
+    <color name="notif_btn_restart_stroke">#4D38BDF8</color>
+
+    <color name="notif_btn_switch_text">#FF34D399</color>
+    <color name="notif_btn_switch_bg">#2410B981</color>
+    <color name="notif_btn_switch_stroke">#4D34D399</color>
+</resources>

@@ -1,0 +1,9 @@
+# Copy this file to `local_private.properties` (git-ignored) to configure optional
+# self-hosted Update, Push Notification, and VIP Worker endpoints at build time.
+kpc.update.url=https://updates.example.com/update.json
+kpc.vip.mirror1=https://api1.example.com
+kpc.vip.mirror2=https://api2.example.com
+kpc.push.mirror1=https://api1.example.com/v1/push
+kpc.push.mirror2=https://api2.example.com/v1/push
+kpc.vip.masterSalt=REPLACE_WITH_YOUR_SECRET_SALT
+kpc.support.url=https://github.com/KeepC-Pro/KeepConnect-Pro/issues
