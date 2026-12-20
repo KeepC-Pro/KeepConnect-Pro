@@ -53,10 +53,12 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon --no-configuration-cache --stacktrace
 
       - name: Upload Release APKs as Artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: KeepConnect-Pro-Release-APKs
           path: app/build/outputs/apk/release/*.apk
+          retention-days: 3
 
       - name: Publish Automatic GitHub Release on Tag
         if: startsWith(github.ref, 'refs/tags/v')

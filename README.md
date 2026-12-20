@@ -55,9 +55,11 @@ KeepConnect Pro integrates multiple native engines and protocol bridges behind a
 
 - **Kotlin & Jetpack Compose** (`app/src/main/java/`) — Core Android application, UI, protocol bridges, scanners
 - **XML** (`app/src/main/res/`, `AndroidManifest.xml`) — Vector drawables, custom notification layouts, themes, network security config
+- **Go** (`native/go/`) — Multi-core JSON/VLESS config validator & Android ABI binary manifest verifier
+- **Rust** (`native/rust/`) — Aether / WARP / MASQUE endpoint, obfuscation noise, and CLI argument validator
+- **C++17** (`native/cpp/`) — Native Android TUN IPv4/IPv6 packet inspector, RFC 1071 checksum, DNS & TLS SNI parser
 - **JavaScript** (`cloudflare-worker/src/worker.js`) — Cloudflare Worker edge backend
-- **PowerShell** (`publish_update.ps1`, `restore_keepconnectDev.ps1`) — Automated version bumping, signed APK building, SHA-256 manifest generation, and VPS deployment
-- **YAML & Gradle Kotlin DSL** (`.github/workflows/android-ci.yml`, `*.gradle.kts`, `gradle/libs.versions.toml`) — CI/CD pipeline & dependency management
+- **PowerShell & Shell** (`publish_update.ps1`, `gradlew`) — Automated version bumping, signed APK building, SHA-256 manifest generation, and deployment
 
 ---
 

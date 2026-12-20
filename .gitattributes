@@ -11,8 +11,6 @@ gradlew text eol=lf
 *.ps1 text eol=crlf
 
 # Binary files & large prebuilt native/asset directories
-# Marking binary directories linguist-vendored=true lets GitHub Linguist skip
-# ~530 MB of compiled blobs immediately so language detection completes fast.
 *.so binary linguist-vendored=true
 *.aar binary linguist-vendored=true
 *.jar binary linguist-vendored=true
@@ -26,20 +24,27 @@ app/libs/** linguist-vendored=true
 app/src/main/jniLibs/** linguist-vendored=true
 app/src/main/assets/** linguist-vendored=true
 
-# Force GitHub Linguist to detect all real languages used in this repository
+# Primary Languages detected by GitHub Linguist
 *.kt linguist-detectable=true
-*.kts linguist-detectable=true
 *.xml linguist-detectable=true
 *.js linguist-detectable=true
 *.mjs linguist-detectable=true
+*.go linguist-detectable=true
+*.rs linguist-detectable=true
+*.cpp linguist-language=C++ linguist-detectable=true
+*.hpp linguist-language=C++ linguist-detectable=true
 *.ps1 linguist-detectable=true
 *.sh linguist-detectable=true
 gradlew linguist-language=Shell linguist-detectable=true linguist-vendored=false linguist-generated=false
-gradlew.bat linguist-language=Batchfile linguist-detectable=true linguist-vendored=false linguist-generated=false
-*.bat linguist-detectable=true linguist-vendored=false linguist-generated=false
-*.yml linguist-detectable=true
-*.yaml linguist-detectable=true
-*.toml linguist-detectable=true
 
-# Exclude generated/non-code logs if ever present
+# Exclude build-script / config-file noise from the Languages bar
+*.gradle linguist-detectable=false
+*.gradle.kts linguist-detectable=false
+*.kts linguist-detectable=false
+CMakeLists.txt linguist-detectable=false
+*.toml linguist-detectable=false
+*.bat linguist-detectable=false
+gradlew.bat linguist-detectable=false
+*.yml linguist-detectable=false
+*.yaml linguist-detectable=false
 *.log linguist-generated=true

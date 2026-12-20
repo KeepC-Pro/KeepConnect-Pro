@@ -1,0 +1,10 @@
+[package]
+name = "aether-config"
+version = "1.0.14"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "KeepConnect Pro Aether / WARP / MASQUE transport configuration validator and CLI builder"
+
+[lib]
+name = "aether_config"
+path = "src/lib.rs"
