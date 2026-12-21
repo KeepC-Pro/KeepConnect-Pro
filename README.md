@@ -7,7 +7,7 @@
 ![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%203D-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)
 ![Cloudflare Worker](https://img.shields.io/badge/Backend-Cloudflare%20Workers%20(JS)-F38020?style=flat-square&logo=cloudflareworkers&logoColor=white)
 ![Cores](https://img.shields.io/badge/Native%20Cores-Go%20%7C%20Rust%20%7C%20C-00ADD8?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v1.1.14-8B5CF6?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v1.1.2-8B5CF6?style=flat-square)
 ![License](https://img.shields.io/badge/License-GPLv3-blue?style=flat-square)
 
 **KeepConnect Pro (KpC Pro)** is a next-generation multi-core anti-censorship VPN, proxy, and network diagnostics suite for Android, engineered with Jetpack Compose, custom 3D themes (`KeepTheme`), and built-in multi-protocol tunneling engines.
