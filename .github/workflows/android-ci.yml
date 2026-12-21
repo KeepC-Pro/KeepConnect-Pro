@@ -25,7 +25,8 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Configure Release Signing (Optional via GitHub Secrets)
+      - name: Configure Release Signing from GitHub Secrets
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -41,28 +42,56 @@ jobs:
           keyAlias=$KEY_ALIAS
           keyPassword=$KEY_PASSWORD
           EOF
+            echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "Release signing configured from repository secrets."
           else
-            echo "No signing secrets found; building unsigned Release APKs."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No signing secrets found; release publish will skip unsigned APKs."
           fi
 
       - name: Grant Execute Permission for Gradlew
         run: chmod +x ./gradlew
 
-      - name: Build Full Release APKs (arm64-v8a, armeabi-v7a, universal)
-        run: ./gradlew assembleRelease --no-daemon --no-configuration-cache --stacktrace
+      - name: Build Signed Release & F-Droid APKs (arm64-v8a, armeabi-v7a, x86, x86_64, universal, fdroid)
+        env:
+          KPC_UPDATE_URL: ${{ secrets.KPC_UPDATE_URL }}
+          KPC_VIP_MIRROR_1: ${{ secrets.KPC_VIP_MIRROR_1 }}
+          KPC_VIP_MIRROR_2: ${{ secrets.KPC_VIP_MIRROR_2 }}
+          KPC_PUSH_MIRROR_1: ${{ secrets.KPC_PUSH_MIRROR_1 }}
+          KPC_PUSH_MIRROR_2: ${{ secrets.KPC_PUSH_MIRROR_2 }}
+          KPC_VIP_MASTER_SALT: ${{ secrets.KPC_VIP_MASTER_SALT }}
+          KPC_SUPPORT_URL: ${{ secrets.KPC_SUPPORT_URL }}
+        run: ./gradlew assembleRelease assembleFdroid --no-daemon --no-configuration-cache --stacktrace
 
-      - name: Upload Release APKs as Artifact
+      - name: Package Clean Named Signed APKs
+        run: |
+          mkdir -p release-apks
+          TAG_VER="${GITHUB_REF_NAME:-v1.1.2}"
+          if [[ "$TAG_VER" != v* ]]; then TAG_VER="v1.1.2"; fi
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64 universal; do
+            SRC="app/build/outputs/apk/release/app-${ABI}-release.apk"
+            if [ -f "$SRC" ]; then
+              cp "$SRC" "release-apks/KeepConnect-Pro-${TAG_VER}-${ABI}.apk"
+            fi
+          done
+          FDROID_SRC="app/build/outputs/apk/fdroid/app-universal-fdroid.apk"
+          if [ -f "$FDROID_SRC" ]; then
+            cp "$FDROID_SRC" "release-apks/KeepConnect-Pro-${TAG_VER}-fdroid.apk"
+          fi
+          ls -lh release-apks/
+
+      - name: Upload Signed Release APKs as Artifact
+        if: steps.signing.outputs.signed == 'true'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: KeepConnect-Pro-Release-APKs
-          path: app/build/outputs/apk/release/*.apk
-          retention-days: 3
+          name: KeepConnect-Pro-Signed-APKs
+          path: release-apks/*.apk
+          retention-days: 5
 
-      - name: Publish Automatic GitHub Release on Tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish Signed GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v') && steps.signing.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/*.apk
+          files: release-apks/*.apk
           generate_release_notes: true

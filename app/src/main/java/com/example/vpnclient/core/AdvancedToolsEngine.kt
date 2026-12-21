@@ -227,19 +227,34 @@ object NetworkScannerEngine {
     private val activeVpnService: VpnService? get() = activeVpnServiceRef?.get()
     private val secureRandom = SecureRandom()
 
-    val COMMON_PROXY_PORTS = listOf(22, 53, 80, 443, 853, 2053, 2083, 2087, 2096, 8080, 8443, 8880, 10808, 51820)
+    val COMMON_PROXY_PORTS = listOf(
+        21, 22, 53, 80, 443, 853, 1080, 1194, 2052, 2053, 2082, 2083,
+        2086, 2087, 2095, 2096, 3128, 4443, 8080, 8443, 8880, 9443, 10808, 51820
+    )
 
     fun protectActiveSocket(vpnService: VpnService?) {
         activeVpnServiceRef = vpnService?.let { java.lang.ref.WeakReference(it) }
     }
 
     private fun hintForPort(port: Int): String = when (port) {
+        21 -> "FTP"
         22 -> "SSH"
+        25, 465, 587 -> "SMTP"
         53 -> "DNS"
-        80, 8080, 8880 -> "HTTP"
-        443, 2053, 2083, 2087, 2096, 8443 -> "HTTPS/TLS"
+        80, 2052, 2082, 2086, 2095, 8080, 8880 -> "HTTP/CDN"
+        110, 995 -> "POP3"
+        143, 993 -> "IMAP"
+        443, 2053, 2083, 2087, 2096, 4443, 8443, 9443 -> "HTTPS/TLS"
         853 -> "DoT"
-        10808 -> "SOCKS5"
+        1080, 10808 -> "SOCKS5"
+        1194 -> "OpenVPN"
+        2408 -> "WARP"
+        3128, 8888 -> "HTTP Proxy"
+        3306 -> "MySQL"
+        3389 -> "RDP"
+        5432 -> "Postgres"
+        6379 -> "Redis"
+        10000, 20530, 54321 -> "Panel/Proxy"
         51820 -> "WG/AWG"
         else -> "TCP"
     }
@@ -251,7 +266,17 @@ object NetworkScannerEngine {
         "www.apple.com", "aws.amazon.com", "www.samsung.com",
         "yahoo.com", "www.speedtest.net", "dl.google.com",
         "www.nvidia.com", "www.intel.com", "www.amd.com",
-        "www.cisco.com", "www.oracle.com", "www.adobe.com"
+        "www.cisco.com", "www.oracle.com", "www.adobe.com",
+        "azure.microsoft.com", "www.dell.com", "www.hp.com",
+        "www.lenovo.com", "www.ibm.com", "www.sony.com",
+        "www.asus.com", "www.logitech.com", "www.qualcomm.com",
+        "www.vmware.com", "www.paypal.com", "www.webex.com",
+        "www.autodesk.com", "www.siemens.com", "www.sap.com",
+        "www.salesforce.com", "zoom.us", "www.digitalocean.com",
+        "www.hetzner.com", "stripe.com", "www.shopify.com",
+        "www.atlassian.com", "slack.com", "www.dropbox.com",
+        "vercel.com", "github.com", "gitlab.com",
+        "fastly.jsdelivr.net", "fonts.googleapis.com", "store.steampowered.com"
     )
 
     fun cancelPortOrSniScan() {
@@ -267,13 +292,13 @@ object NetworkScannerEngine {
             .map { it.trim().lowercase() }
             .filter { it.contains(".") }
             .distinct()
-            .take(24)
+            .take(55)
         val total = targets.size
         val results = ConcurrentLinkedQueue<RealitySniResult>()
         val tested = java.util.concurrent.atomic.AtomicInteger(0)
         val okCount = java.util.concurrent.atomic.AtomicInteger(0)
         val latch = CountDownLatch(total)
-        val pool = Executors.newFixedThreadPool(8)
+        val pool = Executors.newFixedThreadPool(12)
 
         for (dom in targets) {
             pool.execute {
@@ -308,7 +333,7 @@ object NetworkScannerEngine {
                 }
             }
         }
-        try { latch.await(12_000L, TimeUnit.MILLISECONDS) } catch (_: Throwable) {}
+        try { latch.await(18_000L, TimeUnit.MILLISECONDS) } catch (_: Throwable) {}
         try { pool.shutdownNow() } catch (_: Throwable) {}
         return results.toList().sortedWith(
             compareByDescending<RealitySniResult> { it.reachable && it.tlsVersion.contains("1.3") && it.alpn.contains("h2", true) }
@@ -331,14 +356,14 @@ object NetworkScannerEngine {
         else DnsCleanResolver.resolveDohIp(cleanHost)
             ?: DnsCleanResolver.resolveSystemIp(cleanHost)
             ?: cleanHost
-        val targets = portsInput.distinct().filter { it in 1..65535 }.take(120)
+        val targets = portsInput.distinct().filter { it in 1..65535 }.take(200)
         if (targets.isEmpty()) return emptyList()
         val total = targets.size
         val results = ConcurrentLinkedQueue<PortScanResult>()
         val tested = java.util.concurrent.atomic.AtomicInteger(0)
         val openCnt = java.util.concurrent.atomic.AtomicInteger(0)
         val latch = CountDownLatch(total)
-        val pool = Executors.newFixedThreadPool(18)
+        val pool = Executors.newFixedThreadPool(24)
 
         for (port in targets) {
             pool.execute {
@@ -801,8 +826,8 @@ object NetworkScannerEngine {
             else -> "NO DNS LEAK (${dnsLeakList.size} resolver)"
         }
 
-        // 4. Local ISP 5-domain DNS Poisoning Check
-        val poisonProbes = listOf("youtube.com", "telegram.org", "instagram.com", "twitter.com", "openai.com")
+        // 4. Local ISP 8-domain DNS Poisoning Check
+        val poisonProbes = listOf("youtube.com", "telegram.org", "instagram.com", "x.com", "openai.com", "whatsapp.com", "discord.com", "reddit.com")
         val poisonedList = mutableListOf<String>()
         for (dom in poisonProbes) {
             val ip = DnsCleanResolver.resolveSystemIp(dom).orEmpty()
@@ -811,7 +836,7 @@ object NetworkScannerEngine {
             }
         }
         val isPoisoned = poisonedList.isNotEmpty()
-        val poisonSummary = if (isPoisoned) poisonedList.joinToString(", ") else "Clean (0/5 poisoned)"
+        val poisonSummary = if (isPoisoned) poisonedList.joinToString(", ") else "Clean (0/${poisonProbes.size} poisoned)"
 
         // 5. TLS / HTTP / Post-Quantum Key Exchange Fingerprint (Cloudflare Trace + Proxy Header Check)
         var tlsVer = "--"; var httpVer = "--"; var kex = "--"; var cfColo = "--"
@@ -866,7 +891,7 @@ object NetworkScannerEngine {
             }
         } catch (_: Throwable) {}
 
-        // 7. 12-Service Censorship & Reachability Matrix
+        // 7. 16-Service Censorship & Reachability Matrix
         val sites = listOf(
             "Google 204" to "https://www.gstatic.com/generate_204",
             "Cloudflare" to "https://cp.cloudflare.com/cdn-cgi/trace",
@@ -877,13 +902,17 @@ object NetworkScannerEngine {
             "WhatsApp" to "https://web.whatsapp.com",
             "Discord" to "https://discord.com/api/v10/gateway",
             "OpenAI" to "https://api.openai.com",
+            "Claude AI" to "https://claude.ai",
             "X / Twitter" to "https://x.com",
             "Reddit" to "https://www.reddit.com",
+            "Spotify" to "https://open.spotify.com",
+            "Netflix" to "https://www.netflix.com",
+            "Steam" to "https://store.steampowered.com",
             "Wikipedia" to "https://www.wikipedia.org"
         )
         val siteResultsMap = java.util.concurrent.ConcurrentHashMap<String, Long>()
         val latch = CountDownLatch(sites.size)
-        val pool = Executors.newFixedThreadPool(12)
+        val pool = Executors.newFixedThreadPool(16)
         for ((title, urlStr) in sites) {
             pool.execute {
                 var c: HttpURLConnection? = null

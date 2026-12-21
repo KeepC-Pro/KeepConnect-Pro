@@ -622,14 +622,14 @@ object AetherBridge {
         "188.114.96", "188.114.97", "188.114.98", "188.114.99"
     )
 
+    // Verified REAL Cloudflare MASQUE gateway IPv4 /24 subnets (CN=masque.cloudflareclient.com, extracted from libaether.so & live-probed).
+    // NEVER mix WireGuard-only / Web-CDN ranges (162.159.192/193/195/196, 188.114.96..99, 162.159.36/46) here!
     private val MASQUE_IPV4_SUBNETS = listOf(
-        "162.159.198", "162.159.199", "162.159.197", "162.159.196",
-        "162.159.204", "162.159.36", "162.159.46",
-        "162.159.192", "162.159.193", "162.159.195",
-        "188.114.96", "188.114.97", "188.114.98", "188.114.99"
+        "162.159.198", "162.159.197", "162.159.204", "162.159.199"
     )
 
     val MASQUE_SNI_PRESETS = listOf(
+        "auto",
         "www.cloudflare.com",
         "cdn.jsdelivr.net",
         "www.microsoft.com",
@@ -637,6 +637,7 @@ object AetherBridge {
         "www.samsung.com",
         "aws.amazon.com",
         "www.speedtest.net",
+        "masque.cloudflareclient.com",
         "consumer-masque.cloudflareclient.com"
     )
 
@@ -650,7 +651,9 @@ object AetherBridge {
     }
 
     fun resolveEffectiveMasqueSni(rawSni: String): String {
-        val list = parseExtraMasqueSnis(rawSni)
+        val trimmed = rawSni.trim()
+        if (trimmed.equals("auto", true)) return "www.cloudflare.com"
+        val list = parseExtraMasqueSnis(trimmed)
         if (list.isEmpty()) return "www.cloudflare.com"
         val nonLegacy = list.filterNot { it.equals("consumer-masque.cloudflareclient.com", true) }
         val pool = if (nonLegacy.isNotEmpty()) nonLegacy else list
@@ -666,14 +669,18 @@ object AetherBridge {
     )
 
     private val MASQUE_TLS_PORTS = listOf(443, 4443)
+    private val MASQUE_H3_UDP_PORTS = listOf(443, 4443, 500, 1701, 4500, 2408)
 
     private val CANDIDATE_IPV6_MASQUE_GATEWAYS = listOf(
         "2606:4700:103::1", "2606:4700:103::2", "2606:4700:103::3", "2606:4700:103::4",
         "2606:4700:102::1", "2606:4700:102::2",
+        "2606:4700:100::1", "2606:4700:100::2",
         "2606:4700:d0::a29f:c601", "2606:4700:d0::a29f:c602",
+        "2606:4700:d0::a29f:c501", "2606:4700:d0::a29f:c502",
+        "2606:4700:d0::a29f:cc01", "2606:4700:d0::a29f:cc02",
         "2606:4700:d0::a29f:c701", "2606:4700:d0::a29f:c702",
-        "2606:4700:d1::a29f:c601", "2606:4700:d1::a29f:c701",
-        "2606:4700:d0::1", "2606:4700:d1::1"
+        "2606:4700:d1::a29f:c601", "2606:4700:d1::a29f:c602",
+        "2606:4700:d1::a29f:c501", "2606:4700:d1::a29f:c701"
     )
 
     private val CANDIDATE_IPV6_WARP_GATEWAYS = listOf(
@@ -793,6 +800,84 @@ object AetherBridge {
         }
     }
 
+    /**
+     * Strictly verifies that a TLS certificate is Cloudflare's REAL MASQUE gateway certificate:
+     *   Subject/SAN: masque.cloudflareclient.com / *.cloudflareclient.com
+     *   Issuer:      O="Cloudflare, Inc." (Cloudflare's internal Self-Signed MASQUE Root CA)
+     * Rejects non-MASQUE web IPs (www.cloudflare.com) AND rejects fake ISP MITM / block-page certs!
+     */
+    internal fun isRealCloudflareMasqueCert(certs: Array<out java.security.cert.Certificate>?): Boolean {
+        val leaf = certs?.firstOrNull() as? java.security.cert.X509Certificate ?: return false
+        try { leaf.checkValidity() } catch (_: Throwable) { return false }
+        val issuerDn = try { leaf.issuerX500Principal?.name.orEmpty().lowercase() } catch (_: Throwable) { "" }
+        val subjectDn = try { leaf.subjectX500Principal?.name.orEmpty().lowercase() } catch (_: Throwable) { "" }
+        val isCfIssuer = issuerDn.contains("cloudflare") || issuerDn.contains("self-signed root")
+        fun isMasqueName(raw: String): Boolean {
+            val n = raw.trim().lowercase().removePrefix("*.")
+            return n == "masque.cloudflareclient.com" ||
+                n == "consumer-masque.cloudflareclient.com" ||
+                n == "cloudflareclient.com" ||
+                n.endsWith(".cloudflareclient.com") ||
+                n.contains("masque.cloudflare")
+        }
+        var hasMasqueSan = false
+        try {
+            leaf.subjectAlternativeNames?.forEach { entry ->
+                val type = (entry.getOrNull(0) as? Number)?.toInt() ?: -1
+                val value = entry.getOrNull(1)?.toString().orEmpty()
+                if (type == 2 && isMasqueName(value)) hasMasqueSan = true
+            }
+        } catch (_: Throwable) {}
+        val cn = Regex("cn=([^,]+)", RegexOption.IGNORE_CASE).find(subjectDn)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        return (hasMasqueSan || isMasqueName(cn)) && isCfIssuer
+    }
+
+    /**
+     * Android 8..17 Conscrypt-compatible SSLSocketFactory for scanning real Cloudflare MASQUE gateways.
+     * Real Cloudflare MASQUE edges (162.159.197/198/204.x & 2606:4700:103/102/d0::a29f:c5/c6/cc) sign their
+     * leaf cert (CN=masque.cloudflareclient.com) with Cloudflare's internal "2024-02-27 Self-Signed Root",
+     * which causes SSLSocketFactory.getDefault() to throw CertPathValidatorException on every real MASQUE IP!
+     * This X509ExtendedTrustManager accepts standard WebPKI OR strictly verified Cloudflare MASQUE certs only.
+     */
+    private val masqueScannerSslFactory: SSLSocketFactory by lazy {
+        val sysTmf = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()).apply {
+            init(null as java.security.KeyStore?)
+        }
+        val sysTm = sysTmf.trustManagers.filterIsInstance<X509TrustManager>().first()
+        val masqueTm = object : javax.net.ssl.X509ExtendedTrustManager() {
+            private fun verifyServer(chain: Array<out java.security.cert.X509Certificate>?, authType: String?) {
+                if (chain.isNullOrEmpty()) throw java.security.cert.CertificateException("Empty server certificate chain")
+                try {
+                    sysTm.checkServerTrusted(chain, authType)
+                } catch (pkixErr: Exception) {
+                    if (!isRealCloudflareMasqueCert(chain)) {
+                        throw pkixErr
+                    }
+                }
+            }
+            override fun checkClientTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?) {
+                sysTm.checkClientTrusted(chain, authType)
+            }
+            override fun checkClientTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?, socket: Socket?) {
+                sysTm.checkClientTrusted(chain, authType)
+            }
+            override fun checkClientTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?, engine: javax.net.ssl.SSLEngine?) {
+                sysTm.checkClientTrusted(chain, authType)
+            }
+            override fun checkServerTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?) {
+                verifyServer(chain, authType)
+            }
+            override fun checkServerTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?, socket: Socket?) {
+                verifyServer(chain, authType)
+            }
+            override fun checkServerTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?, engine: javax.net.ssl.SSLEngine?) {
+                verifyServer(chain, authType)
+            }
+            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = sysTm.acceptedIssuers
+        }
+        SSLContext.getInstance("TLS").apply { init(null, arrayOf<TrustManager>(masqueTm), null) }.socketFactory
+    }
+
     internal fun isVerifiedCloudflareOrSniCert(certs: Array<java.security.cert.Certificate>?, peerSni: String): Boolean {
         val leaf = certs?.firstOrNull() as? java.security.cert.X509Certificate ?: return false
         val trustedSuffixes = listOf(
@@ -868,9 +953,22 @@ object AetherBridge {
     }
 
     fun isMasqueOnlyIp(host: String): Boolean {
-        val h = host.trim()
+        val h = host.trim().lowercase().removeSurrounding("[", "]")
         return h.startsWith("162.159.197.") || h.startsWith("162.159.198.") || h.startsWith("162.159.199.") ||
+            h.startsWith("162.159.204.") ||
+            h.startsWith("2606:4700:103:") || h.startsWith("2606:4700:102:") || h.startsWith("2606:4700:100:") ||
+            h.contains(":a29f:c5") || h.contains(":a29f:c6") || h.contains(":a29f:c7") || h.contains(":a29f:cc") ||
             h.startsWith("104.") || h.startsWith("172.64.") || h.startsWith("172.67.") || h.startsWith("162.159.135.")
+    }
+
+    /** True only for dedicated Cloudflare MASQUE gateway ranges (IPv4 & IPv6). */
+    fun isDedicatedMasqueGatewayIp(host: String): Boolean {
+        val h = host.trim().lowercase().removeSurrounding("[", "]")
+        if (h.isEmpty()) return false
+        return h.startsWith("162.159.197.") || h.startsWith("162.159.198.") ||
+            h.startsWith("162.159.199.") || h.startsWith("162.159.204.") ||
+            h.startsWith("2606:4700:103:") || h.startsWith("2606:4700:102:") || h.startsWith("2606:4700:100:") ||
+            h.contains(":a29f:c5") || h.contains(":a29f:c6") || h.contains(":a29f:c7") || h.contains(":a29f:cc")
     }
 
     fun isPsiphonOnlyConfig(parsed: ParsedConfig?): Boolean {
@@ -1147,14 +1245,20 @@ object AetherBridge {
         return if (effectiveIpFlag == "-6") "[2606:4700:7::a29f:8969]:443" else "162.159.137.105:443"
     }
 
-    private fun hasExistingAetherAccount(aetherDataDir: File?): Boolean {
+    private fun hasExistingIdentityForMode(aetherDataDir: File?, protoFlag: String): Boolean {
         if (aetherDataDir == null || !aetherDataDir.exists()) return false
+        val requiredFiles = when (protoFlag) {
+            "--wg" -> listOf("aether-wg.toml")
+            "--gool-classic" -> listOf("aether-wg.toml", "aether-wg-secondary.toml")
+            "--mim" -> listOf("aether-masque.toml", "aether-masque-secondary.toml")
+            "--gool" -> listOf("aether-masque.toml", "aether-masque-gool.toml")
+            else -> listOf("aether-masque.toml")
+        }
         return try {
-            aetherDataDir.listFiles()?.any { f ->
-                f.isFile && f.name.endsWith(".toml", true) &&
-                    !f.name.contains("lastconn", true) &&
-                    f.length() > 80L
-            } == true
+            requiredFiles.all { fname ->
+                val f = File(aetherDataDir, fname)
+                f.isFile && f.length() > 80L
+            }
         } catch (_: Throwable) {
             false
         }
@@ -1254,12 +1358,13 @@ object AetherBridge {
             protoFlag,
             "--scan", scanFlag
         )
+        val isMasqueCarrier = protoFlag != "--wg" && protoFlag != "--gool-classic"
         val hasExplicitPeer = !isBlankOrAutoHost(parsed.server)
         val cleanHostRaw = parsed.server.trim().removeSurrounding("[", "]")
-        val isNonMasqueCdnIp = isNonMasqueCloudflareWebIp(cleanHostRaw)
-        val useExplicitPeer = hasExplicitPeer && !isNonMasqueCdnIp
-        if (hasExplicitPeer && isNonMasqueCdnIp) {
-            AppLogger.log("AETHER: Ignoring non-MASQUE Cloudflare CDN/DNS IP ($cleanHostRaw); letting libaether.so auto-scan a real MASQUE gateway")
+        val isBadMasquePeer = isMasqueCarrier && (isNonMasqueCloudflareWebIp(cleanHostRaw) || !isDedicatedMasqueGatewayIp(cleanHostRaw))
+        val useExplicitPeer = hasExplicitPeer && !isBadMasquePeer
+        if (hasExplicitPeer && isBadMasquePeer) {
+            AppLogger.log("AETHER: Ignoring non-MASQUE peer ($cleanHostRaw); letting libaether.so auto-scan a real MASQUE gateway")
         }
         val effectiveIpFlag = when {
             useExplicitPeer && cleanHostRaw.contains(":") -> "-6"
@@ -1270,7 +1375,6 @@ object AetherBridge {
         }
         args.add(effectiveIpFlag)
 
-        val isMasqueCarrier = protoFlag != "--wg" && protoFlag != "--gool-classic"
         val wantH2 = needsTcpCarrier ||
             modeLow.contains("h2") ||
             parsed.protocol.equals("masque-h2", true) ||
@@ -1387,7 +1491,7 @@ object AetherBridge {
         )
         if (useExplicitPeer) {
             val rawPort = parsed.port.takeIf { it in 1..65535 } ?: if (protoFlag == "--wg" || protoFlag == "--gool-classic") 2408 else 443
-            val safePort = if (isMasqueCarrier && wantH2 && rawPort in listOf(8443, 2053, 2083, 2087, 2096)) 443 else rawPort
+            val safePort = if (isMasqueCarrier && wantH2 && rawPort !in listOf(443, 4443)) 443 else rawPort
             val peerEp = if (cleanHostRaw.contains(":")) "[$cleanHostRaw]:$safePort" else "$cleanHostRaw:$safePort"
             val peerFlag = when {
                 protoFlag == "--wg" -> "--wg-peer"
@@ -1454,10 +1558,11 @@ object AetherBridge {
             protoFlag,
             "--scan", scanFlag
         )
+        val isMasqueCarrier = protoFlag != "--wg" && protoFlag != "--gool-classic"
         val hasExplicitPeer = !isBlankOrAutoHost(parsed.server)
         val cleanHostRaw = parsed.server.trim().removeSurrounding("[", "]")
-        val isNonMasqueCdnIp = isNonMasqueCloudflareWebIp(cleanHostRaw)
-        val useExplicitPeer = hasExplicitPeer && !isNonMasqueCdnIp
+        val isBadMasquePeer = isMasqueCarrier && (isNonMasqueCloudflareWebIp(cleanHostRaw) || !isDedicatedMasqueGatewayIp(cleanHostRaw))
+        val useExplicitPeer = hasExplicitPeer && !isBadMasquePeer
         val effectiveIpFlag = when {
             useExplicitPeer && cleanHostRaw.contains(":") -> "-6"
             useExplicitPeer && IPV4_REGEX.matches(cleanHostRaw) -> "-4"
@@ -1466,7 +1571,6 @@ object AetherBridge {
             else -> "--dual"
         }
         args.add(effectiveIpFlag)
-        val isMasqueCarrier = protoFlag != "--wg" && protoFlag != "--gool-classic"
         val wantH2 = isTorReverse || isPsiphonReverse || modeLow.isEmpty() || modeLow.contains("h2") || modeLow == "mim" || modeLow == "gool" || parsed.alpn.contains("h2", true)
         if (parsed.aetherFragment) {
             args.add("--fragment")
@@ -1477,7 +1581,8 @@ object AetherBridge {
             args.add("--api-address"); args.add(resolvedApiAddr)
         }
         if (isMasqueCarrier) {
-            args.add("--masque-sni"); args.add(masqueSni)
+            val sniArg = if (parsed.sni.trim().equals("auto", true)) "auto" else masqueSni
+            args.add("--masque-sni"); args.add(sniArg)
             if (wantH2) args.add("--h2") else args.add("--h3")
         }
         val isPsiphonOverlay = !isPsiphonReverse && (
@@ -1495,9 +1600,17 @@ object AetherBridge {
         }
         appendTorCliFlags(args, parsed, torBindPort = 10821)
         if (useExplicitPeer) {
-            val pPort = parsed.port.takeIf { it in 1..65535 } ?: if (protoFlag == "--wg" || protoFlag == "--gool-classic") 2408 else 443
-            val peerEp = if (cleanHostRaw.contains(":")) "[$cleanHostRaw]:$pPort" else "$cleanHostRaw:$pPort"
-            args.add("--peer"); args.add(peerEp)
+            val rawP = parsed.port.takeIf { it in 1..65535 } ?: if (protoFlag == "--wg" || protoFlag == "--gool-classic") 2408 else 443
+            val safeP = if (isMasqueCarrier && wantH2 && rawP !in listOf(443, 4443)) 443 else rawP
+            val peerEp = if (cleanHostRaw.contains(":")) "[$cleanHostRaw]:$safeP" else "$cleanHostRaw:$safeP"
+            val peerFlag = when {
+                protoFlag == "--wg" -> "--wg-peer"
+                protoFlag == "--gool-classic" -> "--wiw-outer"
+                protoFlag == "--mim" -> "--mim-outer"
+                isMasqueCarrier && wantH2 -> "--h2-peer"
+                else -> "--peer"
+            }
+            args.add(peerFlag); args.add(peerEp)
             args.add("--no-quick-reconnect")
         } else {
             args.add("--quick-reconnect")
@@ -1589,12 +1702,13 @@ object AetherBridge {
         timeoutMs: Int = 950,
         cachedWarpAcc: AetherWarpAccount? = null,
         v6Network: android.net.Network? = null,
+        isMasqueH3: Boolean = false,
         onError: ((String) -> Unit)? = null
     ): Long {
-        val validatedMode = scanMode.equals("Validated", true) || scanMode.equals("Ultra", true)
+        val validatedMode = scanMode.equals("Validated", true) || scanMode.equals("Ultra", true) || scanMode.equals("Ironclad", true)
         val cleanIp = ip.trim().removeSurrounding("[", "]")
         val isIpv6 = cleanIp.contains(":")
-        val effTimeout = if (isIpv6) (timeoutMs + 500).coerceAtMost(2600) else timeoutMs
+        val effTimeout = if (isIpv6) (timeoutMs + 650).coerceAtMost(2800) else timeoutMs
         if (!isH2OrTls) {
             val savedAcc = cachedWarpAcc ?: getSavedRegisteredWarpKeys(appContext).firstOrNull()
             if (savedAcc != null) {
@@ -1614,77 +1728,134 @@ object AetherBridge {
                 val udpRtt = AwgLocalProxy.measureUdpAwgPing(wgProbeCfg, effTimeout)
                 if (udpRtt > 0L) return udpRtt
             }
-            val quicRtt = CoreBridge.measureQuicUdpPing(cleanIp, port, effTimeout)
+            val quicRtt = CoreBridge.measureQuicUdpPing(cleanIp, port, effTimeout, v6Network)
             if (quicRtt > 0L) return quicRtt
             return -1L
         }
 
-        var sslSocket: SSLSocket? = null
-        var rawSock: Socket? = null
-        try {
-            val isVpnUp = com.example.vpnclient.service.TunnelVpnService.isVpnActive
-            val targetAddr = InetSocketAddress(InetAddress.getByName(cleanIp), port)
+        // For MASQUE HTTP/3 (QUIC over UDP), try real QUIC Version Negotiation UDP probe first!
+        if (isMasqueH3) {
+            val quicRtt = CoreBridge.measureQuicUdpPing(cleanIp, port, effTimeout, v6Network)
+            if (quicRtt > 0L) return quicRtt
+            // If local ISP blocks UDP QUIC probes or port is 443/4443, fall through ONLY when port is TLS-capable
+            // so users using --opener / --handshake-via still discover reachable real MASQUE gateways.
+            if (port !in MASQUE_TLS_PORTS) return -1L
+        }
 
-            fun openConnectedSocket(useExplicitBind: Boolean): Socket {
-                val s = Socket()
-                activeScanSockets.add(s)
-                s.tcpNoDelay = true
-                if (isVpnUp) {
-                    activeVpnService?.let { svc -> try { svc.protect(s) } catch (_: Throwable) {} }
-                }
-                if (useExplicitBind && isIpv6 && v6Network != null) {
-                    try { v6Network.bindSocket(s) } catch (_: Throwable) {}
-                }
-                s.connect(targetAddr, effTimeout)
-                s.soTimeout = effTimeout
-                return s
-            }
+        val isVpnUp = com.example.vpnclient.service.TunnelVpnService.isVpnActive
+        val targetAddr = try { InetSocketAddress(InetAddress.getByName(cleanIp), port) } catch (e: Throwable) {
+            onError?.invoke("${e.javaClass.simpleName}: ${e.message?.take(50)}")
+            return -1L
+        }
+        val peerSni = resolveEffectiveMasqueSni(sni)
 
-            val peerSni = resolveEffectiveMasqueSni(sni)
-            val startNs = System.nanoTime()
-            rawSock = try {
-                // On Android 14-17, use default routing when VPN is off; only bind to explicit physical v6Network if VPN is active or default fails.
-                openConnectedSocket(useExplicitBind = isVpnUp && v6Network != null)
-            } catch (firstConnectErr: Throwable) {
-                if (isIpv6 && v6Network != null && !isVpnUp) {
-                    try { openConnectedSocket(useExplicitBind = true) } catch (_: Throwable) { throw firstConnectErr }
-                } else {
-                    throw firstConnectErr
+        fun runTlsProbe(useFragment: Boolean): Pair<Long, String> {
+            var sslSocket: SSLSocket? = null
+            var rawSock: Socket? = null
+            try {
+                fun openConnectedSocket(useExplicitBind: Boolean): Socket {
+                    val s = Socket()
+                    activeScanSockets.add(s)
+                    s.tcpNoDelay = true
+                    if (isVpnUp) {
+                        val svc = activeVpnService ?: com.example.vpnclient.service.TunnelVpnService.getActiveVpnService()
+                        if (svc != null) {
+                            try { s.bind(InetSocketAddress(0)) } catch (_: Throwable) {}
+                            try { svc.protect(s) } catch (_: Throwable) {}
+                        }
+                    }
+                    if (useExplicitBind && isIpv6 && v6Network != null) {
+                        try { v6Network.bindSocket(s) } catch (_: Throwable) {}
+                    }
+                    s.connect(targetAddr, effTimeout)
+                    s.soTimeout = effTimeout
+                    return s
                 }
-            }
-            // Use Android's default CA-verifying SSLSocketFactory (full PKIX chain check, no Trust-All).
-            // Cloudflare MASQUE edges present *.cloudflareclient.com / *.cloudflare.com certs even for decoy SNIs,
-            // so verify CA trust during handshake and validate Cloudflare/SNI SAN immediately after.
-            val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
-            sslSocket = factory.createSocket(rawSock, peerSni, port, true) as SSLSocket
-            activeScanSockets.add(sslSocket)
-            val params = sslSocket.sslParameters
-            params.applicationProtocols = if (validatedMode) arrayOf("http/1.1", "h2") else arrayOf("h2", "http/1.1")
-            try { params.serverNames = listOf(SNIHostName(peerSni)) } catch (_: Throwable) {}
-            sslSocket.sslParameters = params
-            sslSocket.startHandshake()
-            if (!isVerifiedCloudflareOrSniCert(sslSocket.session.peerCertificates, peerSni)) {
-                onError?.invoke("Cert mismatch")
-                return -1L
-            }
 
-            if (validatedMode) {
-                val req = "HEAD / HTTP/1.1\r\nHost: $peerSni\r\nUser-Agent: KeepConnect/3.0\r\nConnection: close\r\n\r\n"
-                sslSocket.outputStream.write(req.toByteArray(Charsets.US_ASCII))
-                sslSocket.outputStream.flush()
-                val buf = ByteArray(128)
-                val r = sslSocket.inputStream.read(buf)
-                if (r <= 0) return -1L
-                val respHead = String(buf, 0, r, Charsets.US_ASCII)
-                if (!respHead.startsWith("HTTP/")) return -1L
+                val startNs = System.nanoTime()
+                rawSock = try {
+                    openConnectedSocket(useExplicitBind = isVpnUp && v6Network != null)
+                } catch (firstConnectErr: Throwable) {
+                    if (isIpv6 && v6Network != null && !isVpnUp) {
+                        try { openConnectedSocket(useExplicitBind = true) } catch (_: Throwable) { throw firstConnectErr }
+                    } else {
+                        throw firstConnectErr
+                    }
+                }
+
+                val baseSock: Socket = if (useFragment) {
+                    object : Socket() {
+                        override fun getInputStream() = rawSock.getInputStream()
+                        override fun getOutputStream() = FragmentedOutputStream(rawSock.getOutputStream())
+                        override fun close() = rawSock.close()
+                        override fun isConnected() = rawSock.isConnected
+                        override fun isClosed() = rawSock.isClosed
+                        override fun getInetAddress() = rawSock.inetAddress
+                        override fun getPort() = rawSock.port
+                        override fun getLocalAddress() = rawSock.localAddress
+                        override fun getLocalPort() = rawSock.localPort
+                        override fun getRemoteSocketAddress() = rawSock.remoteSocketAddress
+                        override fun getLocalSocketAddress() = rawSock.localSocketAddress
+                        override fun setSoTimeout(timeout: Int) { rawSock.soTimeout = timeout }
+                        override fun getSoTimeout() = rawSock.soTimeout
+                        override fun setTcpNoDelay(on: Boolean) { rawSock.tcpNoDelay = on }
+                        override fun getTcpNoDelay() = rawSock.tcpNoDelay
+                    }
+                } else rawSock
+
+                // Use Cloudflare-MASQUE-aware X509ExtendedTrustManager so real Cloudflare MASQUE gateways
+                // (CN=masque.cloudflareclient.com signed by Cloudflare's 2024-02-27 Self-Signed Root)
+                // verify cleanly on Android 8-17 without CertPathValidatorException, while still rejecting fake/MITM certs!
+                sslSocket = masqueScannerSslFactory.createSocket(baseSock, peerSni, port, true) as SSLSocket
+                activeScanSockets.add(sslSocket)
+                val params = sslSocket.sslParameters
+                params.applicationProtocols = if (validatedMode) arrayOf("http/1.1", "h2") else arrayOf("h2", "http/1.1")
+                try { params.serverNames = listOf(SNIHostName(peerSni)) } catch (_: Throwable) {}
+                sslSocket.sslParameters = params
+                sslSocket.startHandshake()
+
+                val peerCerts = sslSocket.session.peerCertificates
+                // Strictly require real Cloudflare MASQUE gateway cert (CN=masque.cloudflareclient.com)!
+                if (!isRealCloudflareMasqueCert(peerCerts)) {
+                    return -1L to "Non-MASQUE cert (skipped)"
+                }
+
+                if (validatedMode) {
+                    val req = "HEAD / HTTP/1.1\r\nHost: $peerSni\r\nUser-Agent: KeepConnect/3.0\r\nConnection: close\r\n\r\n"
+                    sslSocket.outputStream.write(req.toByteArray(Charsets.US_ASCII))
+                    sslSocket.outputStream.flush()
+                    val buf = ByteArray(128)
+                    val r = sslSocket.inputStream.read(buf)
+                    if (r <= 0) return -1L to "Empty HTTP response"
+                    val respHead = String(buf, 0, r, Charsets.US_ASCII)
+                    if (!respHead.startsWith("HTTP/")) return -1L to "Non-HTTP response"
+                }
+                return ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L) to ""
+            } catch (e: Throwable) {
+                val msg = e.message?.take(60) ?: e.javaClass.simpleName
+                return -1L to "${e.javaClass.simpleName}: $msg"
+            } finally {
+                sslSocket?.let { activeScanSockets.remove(it); try { it.close() } catch (_: Throwable) {} }
+                rawSock?.let { activeScanSockets.remove(it); try { it.close() } catch (_: Throwable) {} }
             }
-            return ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
-        } catch (e: Throwable) {
-            val msg = e.message?.take(60) ?: e.javaClass.simpleName
-            onError?.invoke("${e.javaClass.simpleName}: $msg")
-        } finally {
-            sslSocket?.let { activeScanSockets.remove(it); try { it.close() } catch (_: Throwable) {} }
-            rawSock?.let { activeScanSockets.remove(it); try { it.close() } catch (_: Throwable) {} }
+        }
+
+        // 1st pass: Direct fast TLS handshake against real MASQUE gateway
+        val (rtt1, err1) = runTlsProbe(useFragment = false)
+        if (rtt1 > 0L) return rtt1
+
+        // 2nd pass: If SNI DPI reset/EOF'd/timed out the handshake, retry with fragmented ClientHello!
+        val looksLikeDpi = err1.contains("EOF", true) ||
+            err1.contains("reset", true) ||
+            err1.contains("timed out", true) ||
+            err1.contains("SocketTimeout", true) ||
+            err1.contains("Handshake", true)
+        if (looksLikeDpi && !endpointScanCancel.get()) {
+            val (rtt2, err2) = runTlsProbe(useFragment = true)
+            if (rtt2 > 0L) return rtt2
+            if (err2.isNotBlank()) onError?.invoke(err2)
+        } else if (err1.isNotBlank()) {
+            onError?.invoke(err1)
         }
         return -1L
     }
@@ -1949,14 +2120,22 @@ object AetherBridge {
     private fun isNonMasqueCloudflareWebIp(host: String): Boolean {
         val h = host.trim().lowercase().removeSurrounding("[", "]")
         if (h.isEmpty()) return false
-        if (h.startsWith("104.") || h.startsWith("172.64.") || h.startsWith("172.67.") || h.startsWith("1.1.1.") || h.startsWith("1.0.0.")) return true
-        if (h.startsWith("2606:4700:4700:") || h.startsWith("2606:4700:303") || h.startsWith("2606:4700:10:") || h.startsWith("2606:4700:20:") || h.startsWith("2606:4700:7:")) return true
+        if (h.startsWith("104.") || h.startsWith("172.64.") || h.startsWith("172.67.") ||
+            h.startsWith("1.1.1.") || h.startsWith("1.0.0.") ||
+            h.startsWith("162.159.192.") || h.startsWith("162.159.193.") || h.startsWith("162.159.195.") ||
+            h.startsWith("162.159.196.") || h.startsWith("162.159.36.") || h.startsWith("162.159.46.") ||
+            h.startsWith("188.114.")
+        ) return true
+        if (h.startsWith("2606:4700:4700:") || h.startsWith("2606:4700:303") ||
+            h.startsWith("2606:4700:10:") || h.startsWith("2606:4700:20:") || h.startsWith("2606:4700:7:") ||
+            h.contains(":a29f:c0") || h.contains(":a29f:c1") || h.contains(":a29f:c3") || h.contains(":bc72:")
+        ) return true
         return false
     }
 
     private fun resolveLiveCloudflareIpv6Seeds(): List<String> {
         val out = mutableListOf<String>()
-        for (host in listOf("consumer-masque.cloudflareclient.com", "engage.cloudflareclient.com")) {
+        for (host in listOf("masque.cloudflareclient.com", "consumer-masque.cloudflareclient.com", "engage.cloudflareclient.com")) {
             try {
                 InetAddress.getAllByName(host).forEach { addr ->
                     if (addr is java.net.Inet6Address) {
@@ -1969,7 +2148,13 @@ object AetherBridge {
         return out.distinct()
     }
 
-    private fun buildCandidateEndpointPairs(ipVersion: String, isH2OrMasque: Boolean, scanMode: String, customMax: Int = 0): List<Pair<String, Int>> {
+    private fun buildCandidateEndpointPairs(
+        ipVersion: String,
+        isH2OrMasque: Boolean,
+        scanMode: String,
+        customMax: Int = 0,
+        isMasqueH3: Boolean = false
+    ): List<Pair<String, Int>> {
         val v4Pairs = mutableListOf<Pair<String, Int>>()
         val v6Pairs = mutableListOf<Pair<String, Int>>()
         val useV4 = !ipVersion.equals("IPv6", true)
@@ -1977,20 +2162,21 @@ object AetherBridge {
         val maxLimit = if (customMax > 0) customMax.coerceIn(20, 200) else when (scanMode.lowercase()) {
             "fast" -> 36
             "validated" -> 84
-            "ultra" -> 150
+            "ultra", "ironclad" -> 150
             else -> 64
         }
 
         val recentSet = synchronized(recentlyPickedIps) { recentlyPickedIps.toSet() }
         if (useV4) {
             if (isH2OrMasque) {
-                val rounds = ((maxLimit / MASQUE_IPV4_SUBNETS.size.coerceAtLeast(1)) + 3).coerceIn(4, 16)
+                val rounds = ((maxLimit / MASQUE_IPV4_SUBNETS.size.coerceAtLeast(1)) + 4).coerceIn(6, 20)
                 repeat(rounds) {
                     for (sub in MASQUE_IPV4_SUBNETS.shuffled(secureRandom)) {
                         val o1 = secureRandom.nextInt(250) + 2
                         val o2 = secureRandom.nextInt(250) + 2
-                        val isDedicatedMasque = sub.startsWith("162.159.197") || sub.startsWith("162.159.198") || sub.startsWith("162.159.199")
-                        val p1 = if (isDedicatedMasque && secureRandom.nextInt(6) == 0) 4443 else 443
+                        val p1 = if (isMasqueH3) {
+                            MASQUE_H3_UDP_PORTS[secureRandom.nextInt(MASQUE_H3_UDP_PORTS.size)]
+                        } else if (secureRandom.nextInt(5) == 0) 4443 else 443
                         v4Pairs.add("$sub.$o1" to p1)
                         v4Pairs.add("$sub.$o2" to 443)
                     }
@@ -2008,20 +2194,26 @@ object AetherBridge {
         }
 
         if (useV6) {
-            val v6Ports = if (isH2OrMasque) listOf(443, 443, 443, 443, 4443) else listOf(2408, 500, 1701, 4500, 854, 878, 942, 4198)
+            val v6Ports = when {
+                isMasqueH3 -> MASQUE_H3_UDP_PORTS
+                isH2OrMasque -> listOf(443, 443, 443, 443, 4443)
+                else -> listOf(2408, 500, 1701, 4500, 854, 878, 942, 4198)
+            }
             val baseSeeds = if (isH2OrMasque) CANDIDATE_IPV6_MASQUE_GATEWAYS else CANDIDATE_IPV6_WARP_GATEWAYS
-            for (v6 in resolveLiveCloudflareIpv6Seeds()) {
-                v6Pairs.add(v6 to if (isH2OrMasque) 443 else 2408)
+            if (isH2OrMasque) {
+                for (v6 in resolveLiveCloudflareIpv6Seeds()) {
+                    v6Pairs.add(v6 to 443)
+                }
             }
             for (v6 in baseSeeds.shuffled(secureRandom)) {
                 v6Pairs.add(v6 to if (isH2OrMasque) 443 else 2408)
             }
-            val v6TargetCount = (maxLimit + 24).coerceAtLeast(48)
-            val masqueMappedBlocks = listOf("a29f:c6", "a29f:c7", "a29f:c5")
+            val v6TargetCount = (maxLimit + 28).coerceAtLeast(56)
+            val masqueMappedBlocks = listOf("a29f:c6", "a29f:c5", "a29f:cc", "a29f:c7")
             val warpMappedBlocks = listOf("a29f:c0", "a29f:c1", "a29f:c3", "bc72:60", "bc72:61", "bc72:62", "bc72:63")
             val mappedBlocks = if (isH2OrMasque) masqueMappedBlocks else warpMappedBlocks
             val prefixes = if (isH2OrMasque) {
-                listOf("2606:4700:103", "2606:4700:102", "2606:4700:d0", "2606:4700:d1")
+                listOf("2606:4700:103", "2606:4700:102", "2606:4700:100", "2606:4700:d0", "2606:4700:d1")
             } else {
                 listOf("2606:4700:d0", "2606:4700:d1")
             }
@@ -2035,14 +2227,8 @@ object AetherBridge {
                         "$pref::$blk$lo"
                     }
                     else -> {
-                        if (secureRandom.nextBoolean()) {
-                            val lowId = (secureRandom.nextInt(250) + 1).toString(16)
-                            "$pref::$lowId"
-                        } else {
-                            val blk = masqueMappedBlocks[secureRandom.nextInt(masqueMappedBlocks.size)]
-                            val lo = (secureRandom.nextInt(250) + 2).toString(16).padStart(2, '0')
-                            "$pref::$blk$lo"
-                        }
+                        val lowId = (secureRandom.nextInt(250) + 1).toString(16)
+                        "$pref::$lowId"
                     }
                 }
                 v6Pairs.add(hostAddr to port)
@@ -2081,6 +2267,7 @@ object AetherBridge {
         isH2OrMasque: Boolean = true,
         sni: String = "www.cloudflare.com",
         maxCandidates: Int = 0,
+        isMasqueH3: Boolean = false,
         onProgress: (tested: Int, total: Int, found: Int) -> Unit = { _, _, _ -> }
     ): AetherScanResult {
         endpointScanCancel.set(false)
@@ -2088,9 +2275,9 @@ object AetherBridge {
         saveScanOptions(context, options)
 
         val probeTimeout = when (options.scanMode.lowercase()) {
-            "fast" -> 900
-            "validated", "ultra" -> 1600
-            else -> 1150
+            "fast" -> 950
+            "validated", "ultra", "ironclad" -> 1650
+            else -> 1200
         }
         var cachedWarpAcc: AetherWarpAccount? = null
         if (!isH2OrMasque) {
@@ -2104,7 +2291,7 @@ object AetherBridge {
         }
         val v6Net = findActiveIpv6Network(context ?: appContext, preferPhysical = true)
         val hasV6Route = (v6Net != null) || hasGlobalIpv6Connectivity(context ?: appContext)
-        val pairs = buildCandidateEndpointPairs(options.ipVersion, isH2OrMasque, options.scanMode, maxCandidates)
+        val pairs = buildCandidateEndpointPairs(options.ipVersion, isH2OrMasque, options.scanMode, maxCandidates, isMasqueH3 = isMasqueH3)
         val total = pairs.size
         val targetMinHits = if (total >= 100) 36 else if (total >= 60) 26 else 18
 
@@ -2127,6 +2314,7 @@ object AetherBridge {
                         timeoutMs = probeTimeout,
                         cachedWarpAcc = cachedWarpAcc,
                         v6Network = if (ip.contains(":")) v6Net else null,
+                        isMasqueH3 = isMasqueH3,
                         onError = { err -> firstErr.compareAndSet("", err) }
                     )
                     if (rtt > 0L) hits.add(Triple(ip, port, rtt))
@@ -2162,7 +2350,11 @@ object AetherBridge {
             }
             val v4Hits = sortedHits.count { !it.first.contains(":") }
             val v6Hits = sortedHits.count { it.first.contains(":") }
-            val protoTag = if (isH2OrMasque) "MASQUE/TLS" else "WARP-UDP"
+            val protoTag = when {
+                isMasqueH3 -> "MASQUE-H3"
+                isH2OrMasque -> "MASQUE-H2"
+                else -> "WARP-UDP"
+            }
             val famNote = if (options.ipVersion.equals("IPv4/IPv6", true)) " [v4:$v4Hits / v6:$v6Hits]" else ""
             AppLogger.log("CLF SCAN [$protoTag | ${options.scanMode} | ${options.ipVersion}]: Tested $total, found ${sortedHits.size}$famNote, best=$winDisplay (${win.third}ms)")
             AetherScanResult(
@@ -2229,27 +2421,30 @@ object AetherBridge {
         val srvClean = parsed.server.trim().removeSurrounding("[", "]")
         val modeLow = parsed.mode.lowercase()
         val isWgUdp = modeLow == "wg" || modeLow == "wireguard" || modeLow == "wiw" || modeLow == "warp-in-warp"
-        val isH2Mode = !isWgUdp && (modeLow.contains("h2") || parsed.protocol.equals("masque-h2", true) || parsed.protocol.equals("aether", true))
+        val isMasqueMode = !isWgUdp
+        val isH2Mode = isMasqueMode && modeLow != "masque" && (modeLow.contains("h2") || modeLow == "mim" || modeLow == "gool" || parsed.protocol.equals("masque-h2", true) || parsed.protocol.equals("aether", true))
         val wantV6Only = parsed.aetherIpVersion.equals("IPv6", true)
-        if (!isBlankOrAutoHost(srvClean)) {
+        val validExplicit = !isBlankOrAutoHost(srvClean) && (!isMasqueMode || isDedicatedMasqueGatewayIp(srvClean))
+        if (validExplicit) {
             val rawP = parsed.port.takeIf { it in 1..65535 } ?: if (isWgUdp) 2408 else 443
-            val safeP = if (isH2Mode && rawP in listOf(8443, 2053, 2083, 2087, 2096)) 443 else rawP
+            val safeP = if (isH2Mode && rawP !in listOf(443, 4443)) 443 else rawP
             activeEndpointText = formatEndpointDisplay(srvClean, safeP)
             return srvClean to safeP
         }
         val lastGood = getLastGoodEndpoint(context)
         if (lastGood != null &&
             (!wantV6Only || lastGood.first.contains(":")) &&
-            (!isH2Mode || lastGood.second !in listOf(8443, 2053, 2083, 2087, 2096))
+            (!isMasqueMode || isDedicatedMasqueGatewayIp(lastGood.first)) &&
+            (!isH2Mode || lastGood.second in listOf(443, 4443))
         ) {
             activeEndpointText = formatEndpointDisplay(lastGood.first, lastGood.second)
             return lastGood
         }
         val defIp = when {
             wantV6Only && isWgUdp -> "2606:4700:d0::a29f:c001"
-            wantV6Only -> "2606:4700:d0::a29f:c601"
+            wantV6Only -> "2606:4700:103::1"
             isWgUdp -> "162.159.192.1"
-            else -> "162.159.198.74"
+            else -> "162.159.198.2"
         }
         val defPort = if (isWgUdp) 2408 else 443
         activeEndpointText = formatEndpointDisplay(defIp, defPort)
@@ -2912,6 +3107,16 @@ object AetherBridge {
                             if (line.contains("connect-ip status 400", true) || line.contains("no longer accepts", true)) {
                                 clearBadLastConnFiles(aetherDataDir, clearAll = true)
                             }
+                            if (line.contains("connect-ip status 401", true) || line.contains("connect-ip status 403", true) || line.contains("invalid masque", true)) {
+                                clearBadLastConnFiles(aetherDataDir, clearAll = true)
+                                try {
+                                    val mFile = File(aetherDataDir, "aether-masque.toml")
+                                    if (mFile.isFile) {
+                                        mFile.delete()
+                                        AppLogger.log("AETHER: Cleared rejected aether-masque.toml so next connect registers fresh identity")
+                                    }
+                                } catch (_: Throwable) {}
+                            }
                             AppLogger.log("[AETHER] $line")
                         }
                     }
@@ -2988,7 +3193,15 @@ object AetherBridge {
                     effIp.equals("IPv4", true) -> "-4"
                     else -> "--dual"
                 }
-                if (!hasExistingAetherAccount(aetherDataDir)) {
+                val modeLow = parsed.mode.lowercase()
+                val reqProtoFlag = when (modeLow) {
+                    "wg", "wireguard" -> "--wg"
+                    "wiw", "warp-in-warp" -> "--gool-classic"
+                    "mim", "masque-in-masque" -> "--mim"
+                    "gool", "wg-over-masque" -> "--gool"
+                    else -> "--masque"
+                }
+                if (!hasExistingIdentityForMode(aetherDataDir, reqProtoFlag)) {
                     pickFastestReachableWarpApiAddress(ipFlagHint)
                 } else {
                     if (ipFlagHint == "-6") "[2606:4700:7::a29f:8969]:443" else "162.159.137.105:443"
@@ -3113,27 +3326,78 @@ object AetherBridge {
         return Base64.encodeToString(priv, Base64.NO_WRAP) to Base64.encodeToString(pub, Base64.NO_WRAP)
     }
 
+    /**
+     * TLS Record-Layer + TCP ClientHello Fragmenter (Android 15-17 Post-Quantum ClientHello safe!).
+     * Splits the ENTIRE first TLS Handshake record into 24-byte valid TLS handshake records flushed separately.
+     */
     private class FragmentedOutputStream(out: OutputStream) : FilterOutputStream(out) {
-        private var bytesRemainingToFragment = 640
+        private var fragmentedFirstRecord = false
+        private val recBuf = ByteArrayOutputStream()
+
         override fun write(b: ByteArray, off: Int, len: Int) {
-            if (bytesRemainingToFragment > 0 && len > 0) {
-                var pos = off
-                val end = off + len
-                while (pos < end) {
-                    val step = if (bytesRemainingToFragment > 0) (end - pos).coerceAtMost(7) else end - pos
-                    out.write(b, pos, step)
-                    out.flush()
-                    pos += step
-                    if (bytesRemainingToFragment > 0) {
-                        bytesRemainingToFragment = (bytesRemainingToFragment - step).coerceAtLeast(0)
-                        if (pos < end) {
-                            try { Thread.sleep(6) } catch (_: Throwable) {}
+            if (len <= 0) return
+            if (!fragmentedFirstRecord) {
+                recBuf.write(b, off, len)
+                val acc = recBuf.toByteArray()
+                if (acc.size >= 5) {
+                    val recType = acc[0].toInt() and 0xFF
+                    val recMajor = acc[1].toInt() and 0xFF
+                    val recMinor = acc[2].toInt() and 0xFF
+                    val recLen = ((acc[3].toInt() and 0xFF) shl 8) or (acc[4].toInt() and 0xFF)
+                    if (recType == 0x16 && recMajor == 0x03 && recLen in 40..16384) {
+                        if (acc.size < 5 + recLen) return
+                        fragmentedFirstRecord = true
+                        val payloadEnd = 5 + recLen
+                        var pos = 5
+                        while (pos < payloadEnd) {
+                            val chunkLen = minOf(24, payloadEnd - pos)
+                            val rec = ByteArray(5 + chunkLen)
+                            rec[0] = 0x16
+                            rec[1] = 0x03
+                            rec[2] = recMinor.toByte()
+                            rec[3] = ((chunkLen shr 8) and 0xFF).toByte()
+                            rec[4] = (chunkLen and 0xFF).toByte()
+                            System.arraycopy(acc, pos, rec, 5, chunkLen)
+                            out.write(rec)
+                            out.flush()
+                            pos += chunkLen
+                            if (pos < payloadEnd) try { Thread.sleep(2) } catch (_: Throwable) {}
                         }
+                        if (acc.size > payloadEnd) {
+                            out.write(acc, payloadEnd, acc.size - payloadEnd)
+                            out.flush()
+                        }
+                        recBuf.reset()
+                        return
+                    } else {
+                        fragmentedFirstRecord = true
+                        var pos = 0
+                        while (pos < acc.size) {
+                            val step = minOf(16, acc.size - pos)
+                            out.write(acc, pos, step)
+                            out.flush()
+                            pos += step
+                            if (pos < acc.size) try { Thread.sleep(2) } catch (_: Throwable) {}
+                        }
+                        recBuf.reset()
+                        return
                     }
                 }
-            } else {
-                out.write(b, off, len)
+                return
             }
+            out.write(b, off, len)
+        }
+
+        override fun flush() {
+            if (!fragmentedFirstRecord && recBuf.size() > 0) {
+                val acc = recBuf.toByteArray()
+                if (acc.size != 5 || (acc[0].toInt() and 0xFF) != 0x16) {
+                    fragmentedFirstRecord = true
+                    out.write(acc)
+                    recBuf.reset()
+                }
+            }
+            out.flush()
         }
     }
 

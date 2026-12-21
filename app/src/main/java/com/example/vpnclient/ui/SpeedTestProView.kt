@@ -342,37 +342,32 @@ fun SpeedTestProPanel(
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // 1. 4-Tile Live Telemetry Header
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             @Composable
             fun MetricBox(title: String, value: String, unit: String, accent: Color, active: Boolean, mod: Modifier) {
-                Surface(
-                    color = AppTheme.ConfigCardBg,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(if (active) 1.1.dp else 0.8.dp, if (active) accent else AppTheme.ConfigCardBorder),
+                KpcSculptedWell(
+                    accent = if (active) accent else S3D.textMuted,
+                    cornerRadius = 12.dp,
+                    padding = PaddingValues(vertical = 8.dp, horizontal = 5.dp),
                     modifier = mod
                 ) {
-                    Column(modifier = Modifier.padding(vertical = 8.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(title, color = accent, fontSize = 8.4.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace)
-                        Text(value, color = AppTheme.GrayLight, fontSize = 14.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace, maxLines = 1)
-                        Text(unit, color = AppTheme.GrayMuted, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
+                        Text(value, color = S3D.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace, maxLines = 1)
+                        Text(unit, color = S3D.textMuted, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
                     }
                 }
             }
-            MetricBox(if (isFa) "\u067e\u06cc\u0646\u06af" else "PING", if (liveSpeed.pingMs > 0) "${liveSpeed.pingMs}" else "--", "ms", pingColor, phase == SpeedTestPhase.PING, Modifier.weight(1f))
-            MetricBox(if (isFa) "\u062c\u06cc\u062a\u0631" else "JITTER", if (liveSpeed.jitterMs >= 0) "${liveSpeed.jitterMs}" else "--", "ms", pingColor, phase == SpeedTestPhase.PING, Modifier.weight(1f))
-            MetricBox(if (isFa) "\u2193 \u062f\u0627\u0646\u0644\u0648\u062f" else "\u2193 DOWN", if (liveSpeed.downloadMbps > 0.0) String.format(Locale.US, "%.1f", liveSpeed.downloadMbps) else "--", "Mbps", dlColor, phase == SpeedTestPhase.DOWNLOAD, Modifier.weight(1f))
-            MetricBox(if (isFa) "\u2191 \u0622\u067e\u0644\u0648\u062f" else "\u2191 UP", if (liveSpeed.uploadMbps > 0.0) String.format(Locale.US, "%.1f", liveSpeed.uploadMbps) else "--", "Mbps", ulColor, phase == SpeedTestPhase.UPLOAD, Modifier.weight(1f))
+            MetricBox(if (isFa) "پینگ" else "PING", if (liveSpeed.pingMs > 0) "${liveSpeed.pingMs}" else "--", "ms", pingColor, phase == SpeedTestPhase.PING, Modifier.weight(1f))
+            MetricBox(if (isFa) "جیتر" else "JITTER", if (liveSpeed.jitterMs >= 0) "${liveSpeed.jitterMs}" else "--", "ms", pingColor, phase == SpeedTestPhase.PING, Modifier.weight(1f))
+            MetricBox(if (isFa) "↓ دانلود" else "↓ DOWN", if (liveSpeed.downloadMbps > 0.0) String.format(Locale.US, "%.1f", liveSpeed.downloadMbps) else "--", "Mbps", dlColor, phase == SpeedTestPhase.DOWNLOAD, Modifier.weight(1f))
+            MetricBox(if (isFa) "↑ آپلود" else "↑ UP", if (liveSpeed.uploadMbps > 0.0) String.format(Locale.US, "%.1f", liveSpeed.uploadMbps) else "--", "Mbps", ulColor, phase == SpeedTestPhase.UPLOAD, Modifier.weight(1f))
         }
 
-        // 2. Main Cyber Neon Speedometer Card
-        Surface(
-            color = AppTheme.ConfigCardBg,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, if (isActive) activePrimary.copy(alpha = 0.65f) else AppTheme.ConfigCardBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        // 2. Main Sculpted Speedometer Card
+        Settings3DCard(accent = activePrimary) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -643,9 +638,9 @@ fun SpeedTestProPanel(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         @Composable
                         fun CapChip(lbl: String, valStr: String, col: Color, mod: Modifier) {
-                            Surface(color = AppTheme.ActionBtnBg, shape = RoundedCornerShape(8.dp), border = BorderStroke(0.75.dp, col.copy(alpha = 0.45f)), modifier = mod) {
-                                Column(modifier = Modifier.padding(vertical = 6.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(lbl, color = AppTheme.GrayMuted, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
+                            KpcSculptedWell(accent = col, cornerRadius = 10.dp, padding = PaddingValues(vertical = 6.dp, horizontal = 5.dp), modifier = mod) {
+                                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(lbl, color = S3D.textMuted, fontSize = 8.sp, fontFamily = FontFamily.Monospace)
                                     Text(valStr, color = col, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace, maxLines = 1)
                                 }
                             }
@@ -659,56 +654,44 @@ fun SpeedTestProPanel(
 
                 // 4. Primary Action Row: Stop / Re-Test + Share Card (PNG) + Copy Text
                 if (phase != SpeedTestPhase.IDLE) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Button(
-                            onClick = {
-                                if (isActive) TunnelMonitorEngine.cancelSpeedTest()
-                                else startSpeedTest()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = if (isActive) Color(0xFFB91C1C) else Color(0xFF024F4D)),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1.1f).height(42.dp)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        KpcSculptedPrimaryButton(
+                            label = if (isActive) (if (isFa) "توقف" else "Stop") else (if (isFa) "تست مجدد" else "Test Again"),
+                            icon = if (isActive) Icons.Rounded.Stop else Icons.Rounded.Refresh,
+                            colorStart = if (isActive) Color(0xFFEF4444) else dlColor,
+                            colorEnd = if (isActive) Color(0xFFB91C1C) else dlEndColor,
+                            height = 42.dp,
+                            modifier = Modifier.weight(1.1f)
                         ) {
-                            Icon(if (isActive) Icons.Rounded.Stop else Icons.Rounded.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = if (isActive) (if (isFa) "\u062a\u0648\u0642\u0641" else "Stop") else (if (isFa) "\u062a\u0633\u062a \u0645\u062c\u062f\u062f" else "Test Again"),
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp
-                            )
+                            if (isActive) TunnelMonitorEngine.cancelSpeedTest()
+                            else startSpeedTest()
                         }
                         if (phase == SpeedTestPhase.DONE) {
-                            Button(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    val snap = liveSpeed
-                                    scope.launch(Dispatchers.IO) {
-                                        SpeedTestShareHelper.generateAndShareImageCard(context, snap)
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0E7490)),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f).height(42.dp)
+                            KpcSculptedPrimaryButton(
+                                label = if (isFa) "اشتراک‌گذاری" else "Share",
+                                icon = Icons.Rounded.Share,
+                                colorStart = Color(0xFF06B6D4),
+                                colorEnd = Color(0xFF2563EB),
+                                height = 42.dp,
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Rounded.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(if (isFa) "\u0627\u0634\u062a\u0631\u0627\u06a9\u200c\u06af\u0630\u0627\u0631\u06cc" else "Share", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                val snap = liveSpeed
+                                scope.launch(Dispatchers.IO) {
+                                    SpeedTestShareHelper.generateAndShareImageCard(context, snap)
+                                }
                             }
-                            Surface(
-                                color = AppTheme.ActionBtnBg,
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(0.85.dp, AppTheme.ActionBtnBorder),
-                                modifier = Modifier.size(42.dp).clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("KeepConnect SpeedTest", SpeedTestShareHelper.buildShareCaption(liveSpeed)))
-                                    KpcToast.makeText(context, if (isFa) "\u0646\u062a\u06cc\u062c\u0647 \u06a9\u067e\u06cc \u0634\u062f" else "Speed test copied", Toast.LENGTH_SHORT).show()
-                                }
+                            KpcSculptedSecondaryButton(
+                                label = "",
+                                icon = Icons.Rounded.ContentCopy,
+                                accent = dlColor,
+                                height = 42.dp,
+                                modifier = Modifier.width(44.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy", tint = dlColor, modifier = Modifier.size(17.dp))
-                                }
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("KeepConnect SpeedTest", SpeedTestShareHelper.buildShareCaption(liveSpeed)))
+                                KpcToast.makeText(context, if (isFa) "نتیجه کپی شد" else "Speed test copied", Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -718,45 +701,45 @@ fun SpeedTestProPanel(
 
         // 5. Recent Speed Tests History
         if (historyList.isNotEmpty()) {
-            Surface(
-                color = AppTheme.ConfigCardBg,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(0.85.dp, AppTheme.ConfigCardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (isFa) "\u062a\u0627\u0631\u06cc\u062e\u0686\u0647 \u062a\u0633\u062a\u200c\u0647\u0627\u06cc \u0627\u062e\u06cc\u0631 (${historyList.size})" else "Recent Speed Tests (${historyList.size})", color = Color(0xFF2DD4BF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                        Icon(
-                            Icons.Rounded.DeleteOutline,
-                            contentDescription = "Clear History",
-                            tint = Color(0xFFFCA5A5),
-                            modifier = Modifier.size(17.dp).clickable {
-                                TunnelMonitorEngine.clearSpeedTestHistory(context)
-                                historyList = emptyList()
-                            }
-                        )
-                    }
-                    historyList.forEach { item ->
+            Settings3DCard(accent = dlColor) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (isFa) "تاریخچه تست‌های اخیر (${historyList.size})" else "Recent Speed Tests (${historyList.size})", color = dlColor, fontSize = 11.2.sp, fontWeight = FontWeight.ExtraBold)
+                    Icon(
+                        Icons.Rounded.DeleteOutline,
+                        contentDescription = "Clear History",
+                        tint = Color(0xFFFCA5A5),
+                        modifier = Modifier.size(18.dp).clickable {
+                            TunnelMonitorEngine.clearSpeedTestHistory(context)
+                            historyList = emptyList()
+                        }
+                    )
+                }
+                historyList.forEach { item ->
+                    KpcSculptedWell(
+                        accent = dlColor,
+                        cornerRadius = 10.dp,
+                        padding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(AppTheme.ActionBtnBg)
-                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                                Text(item.serverName, color = AppTheme.GrayLight, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${item.timestamp} • Ping ${if (item.pingMs > 0) "${item.pingMs}ms" else "--"}", color = AppTheme.GrayMuted, fontSize = 8.8.sp, fontFamily = FontFamily.Monospace)
+                                Text(item.serverName, color = S3D.textPrimary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${item.timestamp} • Ping ${if (item.pingMs > 0) "${item.pingMs}ms" else "--"}", color = S3D.textMuted, fontSize = 8.8.sp, fontFamily = FontFamily.Monospace)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("↓${String.format(Locale.US, "%.1f", item.downloadMbps)}", color = dlColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace)
                                 Text("↑${String.format(Locale.US, "%.1f", item.uploadMbps)}", color = ulColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Monospace)
                                 if (item.grade.isNotBlank()) {
-                                    Surface(color = Color(0x224ADE80), shape = RoundedCornerShape(4.dp)) {
-                                        Text(item.grade.substringBefore(" "), color = Color(0xFF4ADE80), fontSize = 8.5.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.5.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(Color(0x224ADE80))
+                                            .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                    ) {
+                                        Text(item.grade.substringBefore(" "), color = Color(0xFF4ADE80), fontSize = 8.5.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
                                     }
                                 }
                             }

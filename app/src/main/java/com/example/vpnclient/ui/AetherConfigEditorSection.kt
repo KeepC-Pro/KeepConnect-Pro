@@ -342,6 +342,13 @@ fun AetherConfigEditorSection(
                                                 "masque" -> "h3"
                                                 else -> "h2"
                                             }
+                                            val isMasqueMode = mKey !in listOf("wg", "wiw")
+                                            if (isMasqueMode && form.server.isNotBlank() && !AetherBridge.isDedicatedMasqueGatewayIp(form.server)) {
+                                                form.server = ""
+                                                form.port = ""
+                                            } else if (mKey != "wg" && mKey != "wiw" && mKey != "masque" && form.port == "2408") {
+                                                form.port = "443"
+                                            }
                                             onNotify("Aether: $title")
                                         }
                                     ) {
@@ -555,10 +562,17 @@ fun AetherConfigEditorSection(
                                     onClick = {
                                         isScanning = true; scanTested = 0; scanTotal = 84; scanFound = 0
                                         val opts = AetherScanOptions(form.scanMode, form.obscurity, form.ipVersion)
-                                        val isH2 = form.coreMode != "wg" && form.coreMode != "wiw"
+                                        val isMasque = form.coreMode != "wg" && form.coreMode != "wiw"
+                                        val isMasqueH3 = form.coreMode == "masque"
                                         scope.launch {
                                             val res = withContext(Dispatchers.IO) {
-                                                AetherBridge.scanCloudflareEndpoints(context, opts, isH2, form.sni.ifBlank { "www.cloudflare.com" }) { t, tot, f ->
+                                                AetherBridge.scanCloudflareEndpoints(
+                                                    context = context,
+                                                    options = opts,
+                                                    isH2OrMasque = isMasque,
+                                                    sni = form.sni.ifBlank { "www.cloudflare.com" },
+                                                    isMasqueH3 = isMasqueH3
+                                                ) { t, tot, f ->
                                                     scope.launch(Dispatchers.Main) { scanTested = t; scanTotal = tot; scanFound = f }
                                                 }
                                             }

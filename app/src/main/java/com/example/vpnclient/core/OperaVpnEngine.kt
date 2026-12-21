@@ -127,6 +127,30 @@ object OperaVpnEngine {
         MessageDigest.getInstance("MD5").digest(input.toByteArray(Charsets.ISO_8859_1))
             .joinToString("") { "%02x".format(it) }
 
+    private fun sha256Hex(input: String): String =
+        MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.ISO_8859_1))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun digestHash(algorithm: String, input: String): String {
+        val alg = algorithm.trim().uppercase(Locale.ROOT)
+        return when {
+            alg.startsWith("SHA-256") || alg.startsWith("SHA256") -> sha256Hex(input)
+            else -> md5Hex(input)
+        }
+    }
+
+    private fun isIpLiteral(value: String): Boolean {
+        val clean = value.trim().removeSurrounding("[", "]")
+        return clean.matches(Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")) || clean.contains(":")
+    }
+
+    private fun normalizeGatewaySni(rawSni: String, regionOrGeo: String, index: Int = 0): String {
+        val trimmed = rawSni.trim().removeSurrounding("[", "]")
+        if (trimmed.isNotEmpty() && !isIpLiteral(trimmed) && trimmed.contains(".")) return trimmed
+        val prefix = regionOrGeo.trim().lowercase(Locale.ROOT).filter { it in 'a'..'z' }.ifBlank { "eu" }
+        return "${prefix}${index}.sec-tunnel.com"
+    }
+
     private fun randomUpperHex(bytesLen: Int): String =
         ByteArray(bytesLen).also { secureRandom.nextBytes(it) }.joinToString("") { "%02X".format(it) }
 
@@ -167,7 +191,6 @@ object OperaVpnEngine {
             for (i in 0 until arr.length()) {
                 val item = arr.optJSONObject(i) ?: continue
                 val ip = item.optString("ip", "").trim()
-                val host = item.optString("host", "").trim().ifBlank { ip }
                 val portsArr = item.optJSONArray("ports")
                 val port = if (portsArr != null && portsArr.length() > 0) {
                     portsArr.optInt(0, 443).takeIf { it in 1..65535 } ?: 443
@@ -178,6 +201,8 @@ object OperaVpnEngine {
                 val geoCode = geoObj?.optString("country_code", "")?.trim()?.uppercase().orEmpty()
                     .ifBlank { item.optString("geo", region).trim().uppercase() }
                     .ifBlank { region }
+                val rawHost = item.optString("host", "").trim()
+                val host = normalizeGatewaySni(rawHost, geoCode, i)
                 if (ip.isNotEmpty()) {
                     list.add(OperaGateway(country = geoCode, host = host, ip = ip, port = port, region = region))
                 }
@@ -188,27 +213,44 @@ object OperaVpnEngine {
         }
     }
 
-    // ==================== LOW-LEVEL HTTP DIGEST + COOKIES + ANTI-DPI FRAGMENT ====================
+    // ==================== LOW-LEVEL HTTP DIGEST (RFC 7616 SHA-256 + MD5) + TLS RECORD FRAG ====================
 
-    private class AntiDpiFragmentStream(out: OutputStream, private val chunkBytes: Int = 3, private val delayMs: Long = 5L) : FilterOutputStream(out) {
-        private var remaining = 512
+    /**
+     * TLS Record-Layer ClientHello Fragmentation (24-byte TLS records across full ClientHello,
+     * including Android 14–17 Post-Quantum ML-KEM ClientHellos > 1600 bytes).
+     */
+    private class AntiDpiFragmentStream(
+        out: OutputStream,
+        private val recordChunkBytes: Int = 24,
+        private val delayMs: Long = 3L
+    ) : FilterOutputStream(out) {
+        private var fragmentedFirstHello = false
         override fun write(b: ByteArray, off: Int, len: Int) {
-            if (remaining > 0 && len > 0) {
-                var pos = off
-                val end = off + len
-                while (pos < end) {
-                    val step = if (remaining > 0) (end - pos).coerceAtMost(chunkBytes) else end - pos
-                    out.write(b, pos, step)
-                    out.flush()
-                    pos += step
-                    if (remaining > 0) {
-                        remaining = (remaining - step).coerceAtLeast(0)
-                        if (pos < end && delayMs > 0L) try { Thread.sleep(delayMs) } catch (_: Throwable) {}
+            if (!fragmentedFirstHello && len > 5 && b[off] == 0x16.toByte()) {
+                fragmentedFirstHello = true
+                val verHi = b[off + 1]
+                val verLo = b[off + 2]
+                val recLen = ((b[off + 3].toInt() and 0xFF) shl 8) or (b[off + 4].toInt() and 0xFF)
+                val avail = (len - 5).coerceAtMost(recLen)
+                if (avail > recordChunkBytes && recLen == len - 5) {
+                    var pos = 0
+                    val chunk = recordChunkBytes.coerceIn(8, 128)
+                    while (pos < avail) {
+                        val step = (avail - pos).coerceAtMost(chunk)
+                        val hdr = byteArrayOf(
+                            0x16.toByte(), verHi, verLo,
+                            ((step ushr 8) and 0xFF).toByte(), (step and 0xFF).toByte()
+                        )
+                        out.write(hdr)
+                        out.write(b, off + 5 + pos, step)
+                        out.flush()
+                        pos += step
+                        if (pos < avail && delayMs > 0L) try { Thread.sleep(delayMs) } catch (_: Throwable) {}
                     }
+                    return
                 }
-            } else {
-                out.write(b, off, len)
             }
+            out.write(b, off, len)
         }
     }
 
@@ -287,28 +329,94 @@ object OperaVpnEngine {
         val nonce = challenge["nonce"] ?: return null
         val qopRaw = challenge["qop"].orEmpty()
         val opaque = challenge["opaque"].orEmpty()
+        val algRaw = challenge["algorithm"]?.trim().orEmpty().ifBlank { "MD5" }
         val qop = qopRaw.split(",").map { it.trim() }.firstOrNull { it == "auth" }
-        val ha1 = md5Hex("$API_LOGIN:$realm:$API_PASS")
-        val ha2 = md5Hex("$method:$uriPath")
+        val cnonce = randomUpperHex(8).lowercase(Locale.ROOT)
+        val baseHa1 = digestHash(algRaw, "$API_LOGIN:$realm:$API_PASS")
+        val ha1 = if (algRaw.endsWith("-sess", ignoreCase = true)) {
+            digestHash(algRaw, "$baseHa1:$nonce:$cnonce")
+        } else {
+            baseHa1
+        }
+        val ha2 = digestHash(algRaw, "$method:$uriPath")
         val sb = StringBuilder("Digest ")
-        sb.append("username=\"$API_LOGIN\", realm=\"$realm\", nonce=\"$nonce\", uri=\"$uriPath\"")
+        sb.append("username=\"$API_LOGIN\", realm=\"$realm\", nonce=\"$nonce\", uri=\"$uriPath\", algorithm=$algRaw")
         if (qop != null) {
             val nc = "00000001"
-            val cnonce = randomUpperHex(8).lowercase(Locale.ROOT)
-            val resp = md5Hex("$ha1:$nonce:$nc:$cnonce:$qop:$ha2")
+            val resp = digestHash(algRaw, "$ha1:$nonce:$nc:$cnonce:$qop:$ha2")
             sb.append(", qop=$qop, nc=$nc, cnonce=\"$cnonce\", response=\"$resp\"")
         } else {
-            val resp = md5Hex("$ha1:$nonce:$ha2")
+            val resp = digestHash(algRaw, "$ha1:$nonce:$ha2")
             sb.append(", response=\"$resp\"")
         }
         if (opaque.isNotEmpty()) sb.append(", opaque=\"$opaque\"")
         return sb.toString()
     }
 
+    private fun isExternalVpnActive(): Boolean {
+        val ctx = appContext ?: return false
+        if (TunnelVpnService.isVpnActive || TunnelVpnService.isProxyOnlyActive) return false
+        return try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
+            val active = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(active) ?: return false
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun openSocks5RemoteDnsSocket(
+        socksHost: String,
+        socksPort: Int,
+        destHost: String,
+        destPort: Int,
+        timeoutMs: Int
+    ): Socket {
+        val s = Socket()
+        s.tcpNoDelay = true
+        s.connect(InetSocketAddress(socksHost, socksPort), timeoutMs)
+        s.soTimeout = timeoutMs
+        val out = s.getOutputStream()
+        val inp = s.getInputStream()
+        // Greeting: VER=5, NMETHODS=1, NO AUTH
+        out.write(byteArrayOf(0x05, 0x01, 0x00))
+        out.flush()
+        val gResp = readExact(inp, 2) ?: throw java.io.IOException("SOCKS5 greeting EOF")
+        if (gResp[0] != 0x05.toByte() || gResp[1] != 0x00.toByte()) {
+            throw java.io.IOException("SOCKS5 auth rejected")
+        }
+        // CONNECT with ATYP=0x03 (remote domain name resolution inside VPN tunnel — avoids ISP DNS poisoning!)
+        val hostBytes = destHost.toByteArray(Charsets.UTF_8)
+        val req = ByteArray(4 + 1 + hostBytes.size + 2)
+        req[0] = 0x05; req[1] = 0x01; req[2] = 0x00; req[3] = 0x03
+        req[4] = hostBytes.size.toByte()
+        System.arraycopy(hostBytes, 0, req, 5, hostBytes.size)
+        req[5 + hostBytes.size] = ((destPort ushr 8) and 0xFF).toByte()
+        req[6 + hostBytes.size] = (destPort and 0xFF).toByte()
+        out.write(req)
+        out.flush()
+        val head = readExact(inp, 4) ?: throw java.io.IOException("SOCKS5 connect EOF")
+        if (head[1] != 0x00.toByte()) throw java.io.IOException("SOCKS5 connect err=${head[1].toInt() and 0xFF}")
+        when (head[3].toInt() and 0xFF) {
+            0x01 -> readExact(inp, 6) ?: throw java.io.IOException("SOCKS5 v4 tail EOF")
+            0x03 -> {
+                val n = inp.read()
+                if (n < 0) throw java.io.IOException("SOCKS5 dom len EOF")
+                readExact(inp, n + 2) ?: throw java.io.IOException("SOCKS5 dom tail EOF")
+            }
+            0x04 -> readExact(inp, 18) ?: throw java.io.IOException("SOCKS5 v6 tail EOF")
+            else -> throw java.io.IOException("SOCKS5 unknown atyp")
+        }
+        return s
+    }
+
     private fun openApiSocket(ip: String, useSocksProxy: Boolean, useFrag: Boolean): Pair<Socket, SSLSocket> {
         val raw = if (useSocksProxy) {
             val socksPort = CoreBridge.getActiveSocks5Port()
-            val s = Socket(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", socksPort)))
+            openSocks5RemoteDnsSocket("127.0.0.1", socksPort, API_HOST, 443, 12_000)
+        } else if (ip == "system") {
+            val s = Socket()
             s.tcpNoDelay = true
             s.connect(InetSocketAddress(API_HOST, 443), 9000)
             s.soTimeout = 12_000
@@ -316,14 +424,16 @@ object OperaVpnEngine {
         } else {
             val s = Socket()
             s.tcpNoDelay = true
-            s.connect(InetSocketAddress(InetAddress.getByName(ip), 443), 6500)
+            try { s.bind(InetSocketAddress(0)) } catch (_: Throwable) {}
+            activeVpnService?.let { svc -> try { svc.protect(s) } catch (_: Throwable) {} }
+            s.connect(InetSocketAddress(InetAddress.getByName(ip), 443), 7500)
             s.soTimeout = 12_000
             s
         }
         val base = if (!useSocksProxy && useFrag) {
             object : Socket() {
                 override fun getInputStream() = raw.getInputStream()
-                override fun getOutputStream() = AntiDpiFragmentStream(raw.getOutputStream(), 3, 5L)
+                override fun getOutputStream() = AntiDpiFragmentStream(raw.getOutputStream(), 24, 3L)
                 override fun close() = raw.close()
                 override fun isConnected() = raw.isConnected
                 override fun isClosed() = raw.isClosed
@@ -455,10 +565,12 @@ object OperaVpnEngine {
             }
         }
         val isProxyUp = TunnelVpnService.isVpnActive || TunnelVpnService.isProxyOnlyActive
+        val hasExternalVpn = isExternalVpnActive()
         val candidates = resolveApiCandidates()
         val attempts = buildList {
             if (isProxyUp) add(Triple("proxy", true, false))
-            for (ip in candidates) add(Triple(ip, false, true)) // Anti-DPI 3-byte TLS fragment
+            if (hasExternalVpn) add(Triple("system", false, false))
+            for (ip in candidates) add(Triple(ip, false, true)) // Anti-DPI TLS Record-Layer fragment
             for (ip in candidates) add(Triple(ip, false, false)) // Direct unfragmented fallback
         }
 
@@ -544,9 +656,11 @@ object OperaVpnEngine {
         }
 
         val isProxyUp = TunnelVpnService.isVpnActive || TunnelVpnService.isProxyOnlyActive
+        val hasExternalVpn = isExternalVpnActive()
         val candidates = resolveApiCandidates()
         val attempts = buildList {
             if (isProxyUp) add(Triple("proxy", true, false))
+            if (hasExternalVpn) add(Triple("system", false, false))
             for (ip in candidates) add(Triple(ip, false, true))
             for (ip in candidates) add(Triple(ip, false, false))
         }
@@ -621,19 +735,43 @@ object OperaVpnEngine {
         val host = parsed.server.trim().removeSurrounding("[", "]")
         val port = parsed.port.takeIf { it in 1..65535 } ?: 443
         if (host.isBlank() || host.equals("auto", true)) return -1L
-        val sni = parsed.sni.ifBlank { host }
+        val region = parsed.spiderX.trim().ifBlank { "eu" }
+        val sni = normalizeGatewaySni(parsed.sni, region, 0)
+        val useFrag = parsed.allowInsecure
         var raw: Socket? = null
         var ssl: SSLSocket? = null
         return try {
             val t0 = System.nanoTime()
             raw = Socket()
             raw.tcpNoDelay = true
+            try { raw.bind(InetSocketAddress(0)) } catch (_: Throwable) {}
             activeVpnService?.let { svc -> try { svc.protect(raw) } catch (_: Throwable) {} }
             raw.connect(InetSocketAddress(InetAddress.getByName(host), port), timeoutMs)
             raw.soTimeout = timeoutMs
+            val base = if (useFrag) {
+                val rSock = raw
+                object : Socket() {
+                    override fun getInputStream() = rSock.getInputStream()
+                    override fun getOutputStream() = AntiDpiFragmentStream(rSock.getOutputStream(), 24, 2L)
+                    override fun close() = rSock.close()
+                    override fun isConnected() = rSock.isConnected
+                    override fun isClosed() = rSock.isClosed
+                    override fun getInetAddress() = rSock.inetAddress
+                    override fun getPort() = rSock.port
+                    override fun getLocalAddress() = rSock.localAddress
+                    override fun getLocalPort() = rSock.localPort
+                    override fun getRemoteSocketAddress() = rSock.remoteSocketAddress
+                    override fun getLocalSocketAddress() = rSock.localSocketAddress
+                    override fun setSoTimeout(t: Int) { rSock.soTimeout = t }
+                    override fun getSoTimeout() = rSock.soTimeout
+                    override fun setTcpNoDelay(on: Boolean) { rSock.tcpNoDelay = on }
+                    override fun getTcpNoDelay() = rSock.tcpNoDelay
+                }
+            } else raw
             val factory = SSLContext.getDefault().socketFactory as SSLSocketFactory
-            ssl = factory.createSocket(raw, sni, port, true) as SSLSocket
+            ssl = factory.createSocket(base, sni, port, true) as SSLSocket
             val p = ssl.sslParameters
+            p.endpointIdentificationAlgorithm = "HTTPS"
             try { p.serverNames = listOf(SNIHostName(sni)) } catch (_: Throwable) {}
             ssl.sslParameters = p
             ssl.startHandshake()
@@ -681,7 +819,7 @@ object OperaVpnEngine {
             targetPort = first.port
             if (targetSni.isBlank()) targetSni = first.host
         }
-        if (targetSni.isBlank()) targetSni = targetIp
+        targetSni = normalizeGatewaySni(targetSni, region, 0)
         if (proxyUser.isBlank() || proxyPass.isBlank() || targetIp.isBlank()) {
             lastError = "Opera VPN credentials or gateway missing"
             return 0
@@ -802,33 +940,36 @@ object OperaVpnEngine {
 
             rawUp = Socket()
             rawUp.tcpNoDelay = true
+            try { rawUp.bind(InetSocketAddress(0)) } catch (_: Throwable) {}
             activeVpnService?.let { svc -> try { svc.protect(rawUp) } catch (_: Throwable) {} }
             rawUp.connect(InetSocketAddress(InetAddress.getByName(gwIp), gwPort), 7000)
             rawUp.soTimeout = 25_000
 
             val wrapped = if (useFrag) {
+                val rSock = rawUp
                 object : Socket() {
-                    override fun getInputStream() = rawUp.getInputStream()
-                    override fun getOutputStream() = AntiDpiFragmentStream(rawUp.getOutputStream(), 5, 3L)
-                    override fun close() = rawUp.close()
-                    override fun isConnected() = rawUp.isConnected
-                    override fun isClosed() = rawUp.isClosed
-                    override fun getInetAddress() = rawUp.inetAddress
-                    override fun getPort() = rawUp.port
-                    override fun getLocalAddress() = rawUp.localAddress
-                    override fun getLocalPort() = rawUp.localPort
-                    override fun getRemoteSocketAddress() = rawUp.remoteSocketAddress
-                    override fun getLocalSocketAddress() = rawUp.localSocketAddress
-                    override fun setSoTimeout(t: Int) { rawUp.soTimeout = t }
-                    override fun getSoTimeout() = rawUp.soTimeout
-                    override fun setTcpNoDelay(on: Boolean) { rawUp.tcpNoDelay = on }
-                    override fun getTcpNoDelay() = rawUp.tcpNoDelay
+                    override fun getInputStream() = rSock.getInputStream()
+                    override fun getOutputStream() = AntiDpiFragmentStream(rSock.getOutputStream(), 24, 2L)
+                    override fun close() = rSock.close()
+                    override fun isConnected() = rSock.isConnected
+                    override fun isClosed() = rSock.isClosed
+                    override fun getInetAddress() = rSock.inetAddress
+                    override fun getPort() = rSock.port
+                    override fun getLocalAddress() = rSock.localAddress
+                    override fun getLocalPort() = rSock.localPort
+                    override fun getRemoteSocketAddress() = rSock.remoteSocketAddress
+                    override fun getLocalSocketAddress() = rSock.localSocketAddress
+                    override fun setSoTimeout(t: Int) { rSock.soTimeout = t }
+                    override fun getSoTimeout() = rSock.soTimeout
+                    override fun setTcpNoDelay(on: Boolean) { rSock.tcpNoDelay = on }
+                    override fun getTcpNoDelay() = rSock.tcpNoDelay
                 }
             } else rawUp
 
             val factory = SSLContext.getDefault().socketFactory as SSLSocketFactory
             sslUp = factory.createSocket(wrapped, gwSni, gwPort, true) as SSLSocket
             val sp = sslUp.sslParameters
+            sp.endpointIdentificationAlgorithm = "HTTPS"
             sp.applicationProtocols = arrayOf("http/1.1")
             try { sp.serverNames = listOf(SNIHostName(gwSni)) } catch (_: Throwable) {}
             sslUp.sslParameters = sp

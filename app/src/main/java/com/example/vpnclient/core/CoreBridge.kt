@@ -643,21 +643,36 @@ object CoreBridge {
         }
     }
 
-    fun measureQuicUdpPing(host: String, port: Int, timeoutMs: Int = 2500): Long {
+    fun measureQuicUdpPing(
+        host: String,
+        port: Int,
+        timeoutMs: Int = 2500,
+        v6Network: android.net.Network? = null
+    ): Long {
         var socket: DatagramSocket? = null
         return try {
             val targetHost = host.trim().trim('[', ']')
             if (targetHost.isBlank() || port !in 1..65535) return -1L
             val address = InetAddress.getByName(targetHost)
             socket = DatagramSocket()
-            socket.soTimeout = timeoutMs.coerceIn(800, 5000)
+            socket.soTimeout = timeoutMs.coerceIn(700, 5000)
+            if (com.example.vpnclient.service.TunnelVpnService.isVpnActive) {
+                com.example.vpnclient.service.TunnelVpnService.getActiveVpnService()?.let { svc ->
+                    try { svc.protect(socket) } catch (_: Throwable) {}
+                }
+            }
+            if (targetHost.contains(":") && v6Network != null) {
+                try { v6Network.bindSocket(socket) } catch (_: Throwable) {}
+            }
 
+            // RFC 9000 Version Negotiation trigger (reserved GREASE version 0x0A0A0A0A):
+            // Any live QUIC / HTTP/3 / MASQUE H3 gateway replies immediately with a Version Negotiation packet!
             val pktBytes = ByteArray(1200)
             Random().nextBytes(pktBytes)
             pktBytes[0] = 0xC0.toByte()
-            pktBytes[1] = 0x00; pktBytes[2] = 0x00; pktBytes[3] = 0x00
-            pktBytes[4] = 0x01; pktBytes[5] = 0x08; pktBytes[14] = 0x08
-            pktBytes[23] = 0x00; pktBytes[24] = 0x40.toByte(); pktBytes[25] = 0x20.toByte()
+            pktBytes[1] = 0x0A; pktBytes[2] = 0x0A; pktBytes[3] = 0x0A; pktBytes[4] = 0x0A
+            pktBytes[5] = 0x08
+            pktBytes[14] = 0x08
 
             val startNs = System.nanoTime()
             socket.send(DatagramPacket(pktBytes, pktBytes.size, address, port))

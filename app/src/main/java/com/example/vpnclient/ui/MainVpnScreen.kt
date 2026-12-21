@@ -1440,39 +1440,25 @@ fun MainVpnScreen() {
                     Settings3DCard(
                         accent = if (AppTheme.isKeepTheme) KeepThemePalette.SacredGold else Color(0xFF06B6D4)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            if (AppTheme.isKeepTheme) {
-                                KeepThemeFlowerMedallionMini(modifier = Modifier.size(38.dp))
-                            } else {
-                                Settings3DIconOrb(
-                                    icon = Icons.Rounded.Shield,
-                                    colorStart = Color(0xFF06B6D4),
-                                    colorEnd = Color(0xFF6366F1),
-                                    size = 38.dp,
-                                    iconSize = 20.dp
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "KeepConnect Pro",
-                                    color = if (AppTheme.isKeepTheme) KeepThemePalette.SacredGoldSoft else AppTheme.GrayLight,
-                                    fontSize = 13.8.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-                                Text(
-                                    text = if (isConnected) (if (isFa) "متصل • ${CoreBridge.activeEngineLabel}" else "Connected • ${CoreBridge.activeEngineLabel}")
-                                    else (if (isFa) "مرکز کنترل شبکه و ابزارها" else "Multi-Core VPN & Toolkit"),
-                                    color = if (isConnected) Color(0xFF34D399) else AppTheme.GrayMuted,
-                                    fontSize = 9.6.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = "KeepConnect Pro",
+                                color = if (AppTheme.isKeepTheme) KeepThemePalette.SacredGoldSoft else AppTheme.GrayLight,
+                                fontSize = 14.2.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Text(
+                                text = if (isConnected) (if (isFa) "متصل • ${CoreBridge.activeEngineLabel}" else "Connected • ${CoreBridge.activeEngineLabel}")
+                                else (if (isFa) "مرکز کنترل شبکه و ابزارها" else "Multi-Core VPN & Toolkit"),
+                                color = if (isConnected) Color(0xFF34D399) else AppTheme.GrayMuted,
+                                fontSize = 9.8.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 

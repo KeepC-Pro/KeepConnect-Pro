@@ -63,22 +63,50 @@ object SniScannerEngine {
         "www.intel.com", "www.amd.com", "www.cisco.com", "www.oracle.com",
         "www.adobe.com", "www.dell.com", "www.hp.com", "www.lenovo.com",
         "aws.amazon.com", "azure.microsoft.com", "www.ibm.com", "www.sony.com",
-        "www.asus.com", "www.logitech.com", "www.qualcomm.com", "www.vmware.com"
+        "www.asus.com", "www.logitech.com", "www.qualcomm.com", "www.vmware.com",
+        "www.paypal.com", "www.webex.com", "www.autodesk.com", "www.siemens.com",
+        "www.sap.com", "www.salesforce.com", "zoom.us", "www.mastercard.com",
+        "www.visa.com", "www.booking.com", "www.huawei.com", "www.acer.com"
     )
 
     val CDN_DEV_DOMAINS = listOf(
         "www.cloudflare.com", "cdn.jsdelivr.net", "fastly.jsdelivr.net", "cdnjs.cloudflare.com",
         "www.speedtest.net", "dl.google.com", "fonts.googleapis.com", "ajax.googleapis.com",
         "www.bing.com", "yahoo.com", "www.wikipedia.org", "archive.org",
-        "www.debian.org", "ubuntu.com", "www.kernel.org", "pypi.org", "registry.npmjs.org"
+        "www.debian.org", "ubuntu.com", "www.kernel.org", "pypi.org",
+        "registry.npmjs.org", "hub.docker.com", "github.com", "gitlab.com",
+        "bitbucket.org", "www.nuget.org", "repo1.maven.org", "crates.io"
+    )
+
+    val CLOUD_SAAS_DOMAINS = listOf(
+        "www.digitalocean.com", "www.hetzner.com", "www.vultr.com", "www.linode.com",
+        "www.ovhcloud.com", "stripe.com", "www.shopify.com", "www.atlassian.com",
+        "slack.com", "www.dropbox.com", "www.notion.so", "www.figma.com",
+        "vercel.com", "www.netlify.com", "render.com", "railway.app",
+        "fly.io", "supabase.com", "sentry.io", "www.datadoghq.com",
+        "grafana.com", "www.hashicorp.com"
+    )
+
+    val GAMING_MEDIA_DOMAINS = listOf(
+        "store.steampowered.com", "www.epicgames.com", "www.ea.com", "www.ubisoft.com",
+        "www.battle.net", "www.riotgames.com", "www.playstation.com", "www.xbox.com",
+        "www.nintendo.com", "www.twitch.tv", "open.spotify.com", "soundcloud.com",
+        "vimeo.com", "www.dailymotion.com", "www.crunchyroll.com", "www.imdb.com",
+        "www.ign.com", "www.chess.com"
     )
 
     val IRAN_LOCAL_DOMAINS = listOf(
         "www.digikala.com", "www.aparat.com", "www.varzesh3.com", "snapp.ir",
         "divar.ir", "torob.com", "shaparak.ir", "bmi.ir",
         "sadadpsp.ir", "tci.ir", "mci.ir", "irancell.ir",
-        "shatel.ir", "asiatech.ir", "sanjesh.org", "ict.gov.ir"
+        "shatel.ir", "asiatech.ir", "sanjesh.org", "ict.gov.ir",
+        "telewebion.com", "www.filimo.com", "www.namava.ir", "cafebazaar.ir",
+        "myket.ir", "www.sheypoor.com", "www.alibaba.ir", "www.arvancloud.ir"
     )
+
+    val TOTAL_CURATED_COUNT: Int
+        get() = REALITY_TOP_DOMAINS.size + CDN_DEV_DOMAINS.size + CLOUD_SAAS_DOMAINS.size +
+            GAMING_MEDIA_DOMAINS.size + IRAN_LOCAL_DOMAINS.size
 
     fun protectActiveSocket(vpnService: VpnService?) {
         activeVpnServiceRef = vpnService?.let { java.lang.ref.WeakReference(it) }
@@ -109,12 +137,14 @@ object SniScannerEngine {
         val cats = opts.categories
         if (cats.contains("reality")) REALITY_TOP_DOMAINS.forEach { list.add(it to "REALITY") }
         if (cats.contains("cdn")) CDN_DEV_DOMAINS.forEach { list.add(it to "CDN") }
+        if (cats.contains("cloud")) CLOUD_SAAS_DOMAINS.forEach { list.add(it to "CLOUD") }
+        if (cats.contains("gaming")) GAMING_MEDIA_DOMAINS.forEach { list.add(it to "GAMING") }
         if (cats.contains("iran")) IRAN_LOCAL_DOMAINS.forEach { list.add(it to "IRAN") }
 
         if (list.isEmpty()) {
             REALITY_TOP_DOMAINS.forEach { list.add(it to "REALITY") }
         }
-        return list.distinctBy { it.first }.take(120)
+        return list.distinctBy { it.first }.take(200)
     }
 
     private fun probeSingleSni(
@@ -157,6 +187,7 @@ object SniScannerEngine {
         return try {
             rawSock = Socket()
             rawSock.tcpNoDelay = true
+            try { rawSock.bind(InetSocketAddress(0)) } catch (_: Throwable) {}
             activeVpnService?.let { svc -> try { svc.protect(rawSock) } catch (_: Throwable) {} }
 
             val t0 = System.nanoTime()

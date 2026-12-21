@@ -91,6 +91,7 @@ internal fun KpcSculptedCloseButton(
 ) {
     val shape = RoundedCornerShape(11.dp)
     Box(
+        propagateMinConstraints = true,
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(34.dp)
@@ -239,6 +240,7 @@ internal fun KpcSculptedPrimaryButton(
     val effectiveStart = if (enabled) colorStart else colorStart.copy(alpha = 0.45f)
     val effectiveEnd = if (enabled) colorEnd else colorEnd.copy(alpha = 0.45f)
     Box(
+        propagateMinConstraints = true,
         modifier = modifier
             .height(height)
             .shadow(
@@ -257,7 +259,6 @@ internal fun KpcSculptedPrimaryButton(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
                 .clip(shape)
                 .background(Brush.horizontalGradient(listOf(effectiveStart, effectiveEnd)))
                 .border(
@@ -265,7 +266,7 @@ internal fun KpcSculptedPrimaryButton(
                     brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.52f), Color.Transparent)),
                     shape = shape
                 )
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = if (label.isBlank()) 0.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -275,24 +276,26 @@ internal fun KpcSculptedPrimaryButton(
                     color = Color.White,
                     strokeWidth = 2.dp
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                if (label.isNotBlank()) Spacer(modifier = Modifier.width(7.dp))
             } else if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.width(7.dp))
+                if (label.isNotBlank()) Spacer(modifier = Modifier.width(6.dp))
             }
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 12.2.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (label.isNotBlank()) {
+                Text(
+                    text = label,
+                    color = Color.White,
+                    fontSize = 11.8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -310,6 +313,7 @@ internal fun KpcSculptedSecondaryButton(
     val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(13.dp)
     Box(
+        propagateMinConstraints = true,
         modifier = modifier
             .height(height)
             .clip(shape)
@@ -322,7 +326,6 @@ internal fun KpcSculptedSecondaryButton(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(S3D.cardFaceTop, S3D.wellBg)))
                 .border(
@@ -336,7 +339,7 @@ internal fun KpcSculptedSecondaryButton(
                     ),
                     shape = shape
                 )
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = if (label.isBlank()) 0.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -347,16 +350,18 @@ internal fun KpcSculptedSecondaryButton(
                     tint = if (enabled) accent else S3D.textMuted.copy(alpha = 0.5f),
                     modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                if (label.isNotBlank()) Spacer(modifier = Modifier.width(6.dp))
             }
-            Text(
-                text = label,
-                color = if (enabled) accent else S3D.textMuted.copy(alpha = 0.5f),
-                fontSize = 11.8.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (label.isNotBlank()) {
+                Text(
+                    text = label,
+                    color = if (enabled) accent else S3D.textMuted.copy(alpha = 0.5f),
+                    fontSize = 11.4.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -375,6 +380,7 @@ internal fun KpcSculptedActionRow(
 ) {
     val shape = RoundedCornerShape(15.dp)
     Box(
+        propagateMinConstraints = true,
         modifier = Modifier
             .fillMaxWidth()
             .shadow(

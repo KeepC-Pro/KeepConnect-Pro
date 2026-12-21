@@ -156,6 +156,7 @@ internal fun Settings3DCard(
 ) {
     val shape = RoundedCornerShape(20.dp)
     Box(
+        propagateMinConstraints = true,
         modifier = modifier
             .fillMaxWidth()
             .shadow(
@@ -164,14 +165,13 @@ internal fun Settings3DCard(
                 ambientColor = if (AppTheme.isLight) Color(0x55334155) else accent.copy(alpha = 0.25f),
                 spotColor = if (AppTheme.isLight) Color(0x66334155) else Color(0xCC000000)
             )
-            // Extruded 3D bottom lip
+            // Extruded bottom lip
             .clip(shape)
             .background(S3D.cardBaseDepth)
             .padding(bottom = 3.5.dp)
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(S3D.cardFaceTop, S3D.cardFaceBottom)))
                 .border(
@@ -389,12 +389,14 @@ internal fun Settings3DKeycap(
     accentStart: Color,
     accentEnd: Color,
     modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 9.dp,
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(11.dp)
     val depthPad by animateDpAsState(targetValue = if (selected) 1.dp else 3.dp, animationSpec = tween(140), label = "keyDepth")
     Box(
+        propagateMinConstraints = true,
         modifier = modifier
             .shadow(
                 elevation = if (selected) 7.dp else 2.dp,
@@ -411,7 +413,6 @@ internal fun Settings3DKeycap(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
                 .clip(shape)
                 .background(
                     if (selected) Brush.linearGradient(listOf(accentStart, accentEnd))
@@ -425,16 +426,17 @@ internal fun Settings3DKeycap(
                     ),
                     shape = shape
                 )
-                .padding(horizontal = 6.dp, vertical = 7.dp),
+                .padding(horizontal = horizontalPadding, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = label,
                 color = if (selected) Color.White else S3D.textPrimary,
-                fontSize = 10.8.sp,
+                fontSize = 10.6.sp,
                 fontWeight = if (selected) FontWeight.Black else FontWeight.Bold,
                 fontFamily = if (label.all { it.isDigit() }) FontFamily.Monospace else FontFamily.Default,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -444,7 +446,9 @@ internal fun Settings3DKeycap(
                     color = if (selected) Color.White.copy(alpha = 0.85f) else S3D.textMuted,
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -630,7 +634,8 @@ private fun Settings3DMtuDeck(
                 selected = false,
                 accentStart = S3D.cyan,
                 accentEnd = S3D.indigo,
-                modifier = Modifier.width(44.dp)
+                horizontalPadding = 4.dp,
+                modifier = Modifier.width(44.dp).height(36.dp)
             ) {
                 val n = (displayMtu - 10).coerceIn(1280, 1500)
                 sliderMtu = n.toFloat(); mtuInputText = n.toString()
@@ -641,7 +646,8 @@ private fun Settings3DMtuDeck(
                 selected = false,
                 accentStart = S3D.cyan,
                 accentEnd = S3D.indigo,
-                modifier = Modifier.width(38.dp)
+                horizontalPadding = 4.dp,
+                modifier = Modifier.width(38.dp).height(36.dp)
             ) {
                 val n = (displayMtu - 1).coerceIn(1280, 1500)
                 sliderMtu = n.toFloat(); mtuInputText = n.toString()
@@ -686,7 +692,8 @@ private fun Settings3DMtuDeck(
                 selected = false,
                 accentStart = S3D.cyan,
                 accentEnd = S3D.indigo,
-                modifier = Modifier.width(38.dp)
+                horizontalPadding = 4.dp,
+                modifier = Modifier.width(38.dp).height(36.dp)
             ) {
                 val n = (displayMtu + 1).coerceIn(1280, 1500)
                 sliderMtu = n.toFloat(); mtuInputText = n.toString()
@@ -697,7 +704,8 @@ private fun Settings3DMtuDeck(
                 selected = false,
                 accentStart = S3D.cyan,
                 accentEnd = S3D.indigo,
-                modifier = Modifier.width(44.dp)
+                horizontalPadding = 4.dp,
+                modifier = Modifier.width(44.dp).height(36.dp)
             ) {
                 val n = (displayMtu + 10).coerceIn(1280, 1500)
                 sliderMtu = n.toFloat(); mtuInputText = n.toString()
@@ -708,7 +716,8 @@ private fun Settings3DMtuDeck(
                 selected = true,
                 accentStart = S3D.emerald,
                 accentEnd = S3D.teal,
-                modifier = Modifier.width(48.dp)
+                horizontalPadding = 6.dp,
+                modifier = Modifier.width(48.dp).height(36.dp)
             ) {
                 val target = (mtuInputText.toIntOrNull() ?: displayMtu).coerceIn(1280, 1500)
                 sliderMtu = target.toFloat(); mtuInputText = target.toString()
@@ -1078,7 +1087,7 @@ fun Settings3DScreen(
                         }
                     }
 
-                    // 3D Category Quick Filter Bar
+                    // Category Quick Filter Bar
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -1096,7 +1105,8 @@ fun Settings3DScreen(
                                 selected = isSel,
                                 accentStart = cAccent,
                                 accentEnd = if (cAccent == S3D.amber) S3D.coral else S3D.indigo,
-                                modifier = Modifier.widthIn(min = 68.dp)
+                                horizontalPadding = 13.dp,
+                                modifier = Modifier.defaultMinSize(minWidth = 62.dp).height(36.dp)
                             ) {
                                 activeCat = cKey
                             }
@@ -1656,7 +1666,8 @@ fun Settings3DScreen(
                                 selected = true,
                                 accentStart = S3D.cyan,
                                 accentEnd = S3D.indigo,
-                                modifier = Modifier.width(62.dp).height(48.dp)
+                                horizontalPadding = 12.dp,
+                                modifier = Modifier.padding(top = 6.dp).defaultMinSize(minWidth = 74.dp).height(50.dp)
                             ) {
                                 val portNum = localProxyPortText.toIntOrNull()
                                 if (portNum != null && portNum in 1024..65535) {

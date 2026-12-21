@@ -32,7 +32,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a")
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
             isUniversalApk = true
         }
     }
@@ -44,7 +44,7 @@ android {
         applicationId = "com.example.vpnclient"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
+        versionCode = 21
         versionName = "1.1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -85,6 +85,12 @@ android {
             }
             isMinifyEnabled = false
             isShrinkResources = false
+        }
+        create("fdroid") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            // F-Droid compliant build: self-updater disabled, zero GMS/Play dependencies
+            buildConfigField("String", "KPC_UPDATE_URL", "\"\"")
         }
     }
 

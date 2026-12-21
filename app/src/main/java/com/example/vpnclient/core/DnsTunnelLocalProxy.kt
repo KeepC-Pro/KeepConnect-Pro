@@ -827,28 +827,31 @@ object DnsTunnelLocalProxy {
     }
 
     private val DEEP_DNS_PUBLIC_POOL = listOf(
+        // Tier-1 Global Anycast (Google, Cloudflare, Quad9, OpenDNS, AdGuard, ControlD)
         "8.8.8.8", "8.8.4.4",
         "1.1.1.1", "1.0.0.1", "1.1.1.2", "1.0.0.2", "1.1.1.3", "1.0.0.3",
-        "9.9.9.9", "149.112.112.112", "9.9.9.10", "149.112.112.10", "9.9.9.11",
-        "208.67.222.222", "208.67.220.220", "208.67.222.220", "208.67.220.222",
-        "94.140.14.14", "94.140.15.15", "94.140.14.140", "94.140.14.141",
-        "76.76.2.0", "76.76.10.0", "76.76.2.1", "76.76.10.1", "76.76.2.2",
+        "9.9.9.9", "149.112.112.112", "9.9.9.10", "149.112.112.10", "9.9.9.11", "149.112.112.11",
+        "208.67.222.222", "208.67.220.220", "208.67.222.220", "208.67.220.222", "208.67.222.123", "208.67.220.123",
+        "94.140.14.14", "94.140.15.15", "94.140.14.140", "94.140.14.141", "94.140.14.15", "94.140.15.16",
+        "76.76.2.0", "76.76.10.0", "76.76.2.1", "76.76.10.1", "76.76.2.2", "76.76.10.2", "76.76.2.3",
+        // Level3 / CenturyLink / Comodo / Verisign / Neustar UltraDNS / CleanBrowsing / Yandex
         "4.2.2.1", "4.2.2.2", "4.2.2.3", "4.2.2.4", "4.2.2.5", "4.2.2.6",
         "8.26.56.26", "8.20.247.20",
         "64.6.64.6", "64.6.65.6",
-        "156.154.70.1", "156.154.71.1", "156.154.70.5", "156.154.71.5",
-        "185.228.168.9", "185.228.169.9", "185.228.168.10", "185.228.169.11",
-        "77.88.8.8", "77.88.8.1", "77.88.8.88", "77.88.8.2",
-        "199.85.126.10", "199.85.127.10", "199.85.126.20",
+        "156.154.70.1", "156.154.71.1", "156.154.70.2", "156.154.71.2", "156.154.70.3", "156.154.71.3", "156.154.70.5", "156.154.71.5",
+        "185.228.168.9", "185.228.169.9", "185.228.168.10", "185.228.169.11", "185.228.168.168", "185.228.169.168",
+        "77.88.8.8", "77.88.8.1", "77.88.8.88", "77.88.8.2", "77.88.8.7", "77.88.8.3",
+        "199.85.126.10", "199.85.127.10", "199.85.126.20", "199.85.127.20", "199.85.126.30",
+        // Privacy & European Public Resolvers (Mullvad, DNS.SB, DNS0, Switch, UncensoredDNS, Digitalcourage, FFMUC, Hurricane Electric)
         "84.200.69.80", "84.200.70.40",
         "195.46.39.39", "195.46.39.40",
         "216.146.35.35", "216.146.36.36",
-        "45.90.28.0", "45.90.30.0",
-        "194.242.2.2", "194.242.2.3", "194.242.2.4",
+        "45.90.28.0", "45.90.30.0", "45.90.28.190", "45.90.30.190",
+        "194.242.2.2", "194.242.2.3", "194.242.2.4", "194.242.2.5", "194.242.2.6", "194.242.2.9",
         "74.82.42.42",
-        "149.112.121.10", "149.112.122.10",
+        "149.112.121.10", "149.112.122.10", "149.112.121.20", "149.112.122.20",
         "185.222.222.222", "45.11.45.11",
-        "193.110.81.0", "185.253.5.0",
+        "193.110.81.0", "185.253.5.0", "193.110.81.9", "185.253.5.9",
         "130.59.31.248", "130.59.31.251",
         "76.76.19.19", "76.223.122.150",
         "209.244.0.3", "209.244.0.4",
@@ -858,17 +861,42 @@ object DnsTunnelLocalProxy {
         "176.9.93.198", "176.9.1.117",
         "5.1.66.255", "185.150.99.255",
         "185.95.218.42", "185.95.218.43",
-        "205.171.3.65", "205.171.2.65",
-        "134.195.4.2", "185.121.177.177", "169.239.202.202",
-        "178.22.122.100", "185.51.200.2", "178.22.122.101",
-        "185.55.226.26", "185.55.225.25",
-        "78.157.42.100", "78.157.42.101",
-        "85.15.1.14", "85.15.1.15",
-        "194.36.174.161", "185.231.182.126", "37.152.182.112",
-        "91.99.101.10", "217.218.127.127", "217.218.155.155",
+        "205.171.3.65", "205.171.2.65", "205.171.3.25",
+        "134.195.4.2", "185.121.177.177", "169.239.202.202", "198.153.192.1", "198.153.194.1",
         "193.17.47.1", "185.43.135.1",
-        "1.2.4.8", "210.2.4.8", "114.114.114.114", "223.5.5.5", "119.29.29.29"
+        "101.101.101.101", "101.102.103.104",
+        "185.134.197.54", "195.10.195.195", "62.141.58.13", "87.118.100.175",
+        "46.182.19.48", "194.150.168.168", "80.241.218.68", "213.73.91.35",
+        "37.235.1.174", "37.235.1.177", "195.129.12.122", "195.129.12.83",
+        "168.95.1.1", "168.95.192.1", "203.80.96.10", "202.14.67.4",
+        // Regional & Iran-Accessible Public / ISP / Gaming Recursive Resolvers
+        "178.22.122.100", "185.51.200.2", "178.22.122.101", "185.51.200.1",
+        "10.202.10.202", "10.202.10.102", "10.202.10.10", "10.202.10.11",
+        "78.157.42.100", "78.157.42.101",
+        "185.55.226.26", "185.55.225.25",
+        "85.15.1.14", "85.15.1.15",
+        "194.36.174.161", "185.231.182.126", "37.152.182.112", "185.231.182.127",
+        "91.99.101.10", "91.99.101.11", "217.218.127.127", "217.218.155.155",
+        "5.202.100.100", "5.202.100.101", "5.200.200.200", "5.200.200.201",
+        "194.225.62.80", "194.225.150.10", "2.189.44.44", "2.188.21.131", "2.188.21.132",
+        "81.91.161.1", "81.91.161.2", "80.191.40.41", "46.209.100.100",
+        "94.182.142.20", "185.143.232.253", "185.143.235.253",
+        // APAC / Global High-Availability Recursive Resolvers
+        "1.2.4.8", "210.2.4.8", "114.114.114.114", "114.114.115.115",
+        "223.5.5.5", "223.6.6.6", "119.29.29.29", "180.76.76.76",
+        "164.124.101.2", "203.248.252.2", "210.220.163.82", "219.250.36.130"
     )
+
+    private val DEEP_DNS_IPV6_POOL = listOf(
+        "2606:4700:4700::1111", "2606:4700:4700::1001",
+        "2001:4860:4860::8888", "2001:4860:4860::8844",
+        "2620:fe::fe", "2620:fe::9",
+        "2620:119:35::35", "2620:119:53::53",
+        "2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff",
+        "2606:1a40::", "2606:1a40:1::"
+    )
+
+    val PUBLIC_POOL_SIZE: Int get() = DEEP_DNS_PUBLIC_POOL.size
 
     private fun extractRcodeAndCounts(resp: ByteArray, respLen: Int, expectedTxId: Int): Triple<Int, Int, Boolean>? {
         if (respLen < 12) return null
@@ -998,37 +1026,40 @@ object DnsTunnelLocalProxy {
         }
         if (!scanScope.equals("Custom", true) || candidatePairs.isEmpty()) {
             val poolSlice = when {
-                scanScope.equals("Fast", true) -> DEEP_DNS_PUBLIC_POOL.take(40)
+                scanScope.equals("Fast", true) -> DEEP_DNS_PUBLIC_POOL.take(50)
                 else -> DEEP_DNS_PUBLIC_POOL
             }
             poolSlice.forEach { ip -> candidatePairs.add(ip to 53) }
             if (scanScope.equals("Ultra", true)) {
-                listOf("8.8.8.8", "1.1.1.1", "9.9.9.9", "208.67.222.222", "94.140.14.14", "76.76.2.0").forEach { ip ->
+                listOf("8.8.8.8", "1.1.1.1", "9.9.9.9", "208.67.222.222", "94.140.14.14", "76.76.2.0", "194.242.2.2", "185.222.222.222").forEach { ip ->
                     candidatePairs.add(ip to 5353)
+                }
+                if (AetherBridge.hasGlobalIpv6Connectivity()) {
+                    DEEP_DNS_IPV6_POOL.forEach { v6 -> candidatePairs.add(v6 to 53) }
                 }
             }
         }
 
         val cap = when {
-            scanScope.equals("Fast", true) -> 45
-            scanScope.equals("Ultra", true) -> maxCandidates.coerceAtLeast(180)
-            else -> maxCandidates.coerceAtMost(130)
+            scanScope.equals("Fast", true) -> 55
+            scanScope.equals("Ultra", true) -> maxCandidates.coerceAtLeast(240)
+            else -> maxCandidates.coerceAtMost(155)
         }
         val uniqueCandidates = candidatePairs.distinctBy { "${it.first}:${it.second}" }.take(cap)
         val total = uniqueCandidates.size
         val hits = ConcurrentLinkedQueue<DeepDnsNode>()
         val tested = java.util.concurrent.atomic.AtomicInteger(0)
         val latch = CountDownLatch(total)
-        val pool = Executors.newFixedThreadPool(20)
+        val pool = Executors.newFixedThreadPool(24)
         val perProbeTimeout = when {
             scanScope.equals("Fast", true) -> 800
             scanScope.equals("Ultra", true) -> 1250
             else -> 1050
         }
         val maxKeep = when {
-            scanScope.equals("Fast", true) -> 16
-            scanScope.equals("Ultra", true) -> 45
-            else -> 28
+            scanScope.equals("Fast", true) -> 20
+            scanScope.equals("Ultra", true) -> 60
+            else -> 36
         }
 
         for ((ip, port) in uniqueCandidates) {
@@ -1046,9 +1077,9 @@ object DnsTunnelLocalProxy {
         }
 
         val waitMs = when {
-            scanScope.equals("Fast", true) -> 3200L
-            scanScope.equals("Ultra", true) -> 10000L
-            else -> 5800L
+            scanScope.equals("Fast", true) -> 3400L
+            scanScope.equals("Ultra", true) -> 12500L
+            else -> 6800L
         }
         try { latch.await(waitMs, TimeUnit.MILLISECONDS) } catch (_: Throwable) {}
         try { pool.shutdownNow() } catch (_: Throwable) {}
@@ -1056,7 +1087,7 @@ object DnsTunnelLocalProxy {
         val sorted = hits.toList()
             .distinctBy { it.endpoint }
             .sortedWith(compareBy<DeepDnsNode> { it.lossRate }.thenByDescending { it.tunnelVerified }.thenBy { it.rttMs })
-            .take(24)
+            .take(36)
 
         if (sorted.isEmpty()) {
             val fallbackStr = "8.8.8.8:53,1.1.1.1:53"

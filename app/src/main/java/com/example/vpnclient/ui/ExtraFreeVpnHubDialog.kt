@@ -159,13 +159,17 @@ fun ExtraFreeVpnHubDialog(
                                     )
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         OperaVpnEngine.REGIONS.forEach { (code, lbl) ->
-                                            KpcModernSelectChip(
-                                                label = lbl,
+                                            Settings3DKeycap(
+                                                label = code,
+                                                subLabel = lbl.substringBefore(" ("),
                                                 selected = operaRegion == code,
-                                                pillShape = false,
-                                                modifier = Modifier.weight(1f),
-                                                onClick = { operaRegion = code }
-                                            )
+                                                accentStart = Color(0xFFFB7185),
+                                                accentEnd = Color(0xFFBE123C),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                operaRegion = code
+                                                operaGateways = OperaVpnEngine.loadCachedGateways(context, code)
+                                            }
                                         }
                                     }
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
