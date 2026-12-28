@@ -1,3 +1,7 @@
 <resources>
-  <string name="app_name">KeepConnect Pro</string>
+    <string name="app_name">KeepConnect Pro</string>
+    <string name="shortcut_vpn_short">Toggle VPN</string>
+    <string name="shortcut_vpn_long">Quick Connect / Disconnect VPN</string>
+    <string name="shortcut_dns_short">DNS Tunnel</string>
+    <string name="shortcut_dns_long">Toggle DNS Tunnel</string>
 </resources>

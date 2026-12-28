@@ -976,7 +976,7 @@ fun MainVpnScreen() {
 
         // 2. Multi-line or embedded links (e.g. Telegram text containing stormdns://, masterdns://, vless://, etc.)
         if (!trimmed.startsWith("{")) {
-            val schemeRegex = Regex("""(?:firefoxvpn|fxvpn|ffvpn|operavpn|ssh|openvpn|ovpn|vpn|aether|tor-only|aether-tor|warp-tor|gool|psiphon-only|warp-psiphon|psiphon|cfon|oblivion|serverless|iran-serverless|domainfronting|df|mitm|mitm-df|stormdns|storm|sdns|masterdns|masterdnsvpn|mdns|cottendns|whitedns|soar|dnst|dnstt|slowdns|dns|vaydns|slipstream|slipnet|slipnet-enc|noizdns|vless|vmess|trojan|ss|ssr|hysteria2|hy2|tuic|tuicv5|warp|masque-h2|masque-http2|masque2|masque|warp-masque|ssh3|trusttunnel|tt|sudoku|calltunnel|call|gooserelay|goose|wireguard|wg|amneziawg|awg|socks|socks5|http|https|proxychain|chain)://[^\s"<>]+""", RegexOption.IGNORE_CASE)
+            val schemeRegex = Regex("""(?:firefoxvpn|fxvpn|ffvpn|ssh|openvpn|ovpn|vpn|aether|tor-only|aether-tor|warp-tor|gool|psiphon-only|warp-psiphon|psiphon|cfon|oblivion|serverless|iran-serverless|domainfronting|df|mitm|mitm-df|stormdns|storm|sdns|masterdns|masterdnsvpn|mdns|cottendns|whitedns|soar|dnst|dnstt|slowdns|dns|vaydns|slipstream|slipnet|slipnet-enc|noizdns|vless|vmess|trojan|ss|ssr|hysteria2|hy2|tuic|tuicv5|warp|masque-h2|masque-http2|masque2|masque|warp-masque|ssh3|trusttunnel|tt|sudoku|calltunnel|call|gooserelay|goose|wireguard|wg|amneziawg|awg|socks|socks5|http|https|proxychain|chain)://[^\s"<>]+""", RegexOption.IGNORE_CASE)
             val matches = schemeRegex.findAll(trimmed).map { it.value.trim() }.toList()
             var importedCount = 0
             if (matches.isNotEmpty()) {
@@ -1507,7 +1507,7 @@ fun MainVpnScreen() {
                                 showSubscriptionDialog = true
                             }
                             DrawerSculptedRow(
-                                label = if (isFa) "\u06af\u0632\u0627\u0631\u0634 \u0633\u06cc\u0633\u062a\u0645 (KeepLog)" else "KeepLog",
+                                label = if (isFa) "گزارش سیستم (DoLog)" else "DoLog",
                                 icon = Icons.Rounded.MonitorHeart,
                                 colorStart = Color(0xFF2DD4BF),
                                 colorEnd = Color(0xFF0284C7)
@@ -1575,7 +1575,7 @@ fun MainVpnScreen() {
                                     showFirefoxVpnDialog = true
                                 }
                                 DrawerSculptedRow(
-                                    label = "Opera / Riseup / SSH",
+                                    label = "Psiphon / WARP / Riseup / SSH",
                                     icon = Icons.Rounded.Language,
                                     colorStart = Color(0xFFF97316),
                                     colorEnd = Color(0xFFEA580C)
@@ -1768,12 +1768,21 @@ fun MainVpnScreen() {
                                     }
                                 }
                             } else {
-                                Box(
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(10.dp))
                                         .clickable { showAboutKeepConnectDialog = true }
+                                        .padding(horizontal = 6.dp, vertical = 4.dp)
                                 ) {
-                                    KpcGraphicTitle(showBrandText = (currentTab == 0))
+                                    Text(
+                                        text = if (currentTab == 0) "KeepConnect Pro" else (if (isFa) "تنظیمات" else "Settings"),
+                                        color = if (AppTheme.isKeepTheme) KeepThemePalette.SacredGoldSoft else AppTheme.GrayLight,
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = 0.2.sp
+                                    )
                                 }
                             }
                         },
@@ -1996,7 +2005,6 @@ fun MainVpnScreen() {
                                 pLow in listOf("tuic", "tuicv5") -> "TUIC"
                                 pLow in listOf("wireguard", "wg") -> "WG"
                                 pLow in listOf("firefoxvpn", "fxvpn", "ffvpn") -> "FIREFOX"
-                                pLow == "operavpn" -> "OPERA"
                                 pLow == "ssh" -> "SSH"
                                 pLow in listOf("openvpn", "ovpn") -> "OPENVPN"
                                 pLow in listOf("amneziawg", "awg") -> "AWG"
@@ -2661,9 +2669,9 @@ fun MainVpnScreen() {
                   showFirefoxVpnDialog = true; showUniversalSearchDialog = false; serverSearchQuery = ""
                 },
                 QuickSettingItem(
-                  if (isFa) "Opera VPN / Riseup VPN / SSH" else "Opera VPN / Riseup VPN / SSH Tunnel",
-                  if (isFa) "سرویس رایگان اپرا و رایزآپ بدون اکانت + تونل مستقیم SSH" else "Free no-account Opera & Riseup VPN + Dynamic SSH SOCKS5",
-                  "opera riseup leap ssh tunnel free vpn اپرا رایزآپ",
+                  if (isFa) "Psiphon / Cloudflare WARP / Riseup / SSH" else "Psiphon / Cloudflare WARP / Riseup / SSH",
+                  if (isFa) "سایفون داخلی، کلودفلر WARP/MASQUE، رایزآپ رایگان و تونل SSH" else "Embedded Psiphon, Cloudflare WARP/MASQUE, Free Riseup VPN & SSH",
+                  "psiphon warp cloudflare masque riseup leap ssh tunnel free vpn سایفون کلودفلر وارپ رایزآپ",
                   badge = "TOOL"
                 ) {
                   extraServicesInitialTab = 0; showExtraServicesHubDialog = true; showUniversalSearchDialog = false; serverSearchQuery = ""
@@ -2733,9 +2741,9 @@ fun MainVpnScreen() {
                   showGeoTrafficDialog = true; showUniversalSearchDialog = false; serverSearchQuery = ""
                 },
                 QuickSettingItem(
-                  if (isFa) "گزارش سیستم (KeepLog)" else "KeepLog Console",
+                  if (isFa) "گزارش سیستم (DoLog)" else "DoLog Console",
                   if (isFa) "مشاهده زنده لاگ‌های هسته و تست عمیق" else "Open live diagnostic terminal & logs",
-                  "log keeplog kpc diagnostic console لاگ تست گزارش",
+                  "log dolog keeplog kpc diagnostic console لاگ تست گزارش",
                   badge = "TOOL"
                 ) {
                   AppLogger.init(context); AppLogger.showLogDialog = true; showUniversalSearchDialog = false; serverSearchQuery = ""
@@ -4831,111 +4839,6 @@ fun FirstLaunchThemePickerOverlay(
       }
     }
   }
-}
-@Composable
-fun KpcGraphicTitle(showBrandText: Boolean = true) {
-    val smokeCycle = if (showBrandText && KpcToast.isAppVisible) {
-        val infiniteTransition = rememberInfiniteTransition(label = "GreenChimneySmoke")
-        val s by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2200, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "smokeCycle"
-        )
-        s
-    } else 0f
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.size(48.dp)
-    ) {
-        Image(
-            painter = painterResource(id = if (AppTheme.isLight) R.drawable.ic_kpc_tunnel_logo_light else R.drawable.ic_kpc_tunnel_logo),
-            contentDescription = "KpC Logo",
-            modifier = Modifier.fillMaxSize()
-        )
-
-        if (showBrandText) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-
-                val smokeGreenBright = Color(0xFF2DD4BF)
-                val smokeGreenMid = Color(0xFF14B8A6)
-                val smokeGreenSoft = Color(0xFF99F6E4)
-                val chimneyGreen = Color(0xFF14B8A6)
-                val chimneyDark = Color(0xFF024F4D)
-
-                val chimneyX = w * 0.61f
-                val chimneyY = h * 0.27f
-
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(chimneyGreen, chimneyDark)
-                    ),
-                    topLeft = Offset(chimneyX - w * 0.028f, chimneyY),
-                    size = Size(w * 0.056f, h * 0.07f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.2.dp.toPx(), 1.2.dp.toPx())
-                )
-                drawRoundRect(
-                    color = smokeGreenBright,
-                    topLeft = Offset(chimneyX - w * 0.034f, chimneyY - h * 0.012f),
-                    size = Size(w * 0.068f, h * 0.018f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx(), 1.dp.toPx())
-                )
-
-                for (i in 0 until 8) {
-                    val p = (smokeCycle + i / 8f) % 1f
-                    val smokeY = (chimneyY - h * 0.02f) - (p * h * 0.22f)
-                    val driftX = kotlin.math.sin((p * 6.8f) + i * 0.9f).toFloat() * (w * 0.045f * p)
-                    val smokeX = chimneyX + driftX - (p * w * 0.03f)
-                    val smokeRadius = 1.6.dp.toPx() + p * 4.4.dp.toPx()
-                    val smokeAlpha = ((1f - p) * (0.85f - p * 0.30f)).coerceIn(0f, 1f)
-
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                smokeGreenSoft.copy(alpha = smokeAlpha),
-                                smokeGreenBright.copy(alpha = smokeAlpha * 0.78f),
-                                smokeGreenMid.copy(alpha = smokeAlpha * 0.42f),
-                                Color.Transparent
-                            ),
-                            center = Offset(smokeX, smokeY),
-                            radius = smokeRadius
-                        ),
-                        radius = smokeRadius,
-                        center = Offset(smokeX, smokeY)
-                    )
-                }
-
-                for (j in 0 until 4) {
-                    val p = (smokeCycle + 0.12f + j / 4f) % 1f
-                    val smokeY = (chimneyY - h * 0.025f) - (p * h * 0.19f)
-                    val driftX = kotlin.math.cos((p * 6.2f) + j * 1.2f).toFloat() * (w * 0.035f * p)
-                    val smokeX = chimneyX + w * 0.01f + driftX - (p * w * 0.015f)
-                    val smokeRadius = 1.3.dp.toPx() + p * 3.4.dp.toPx()
-                    val smokeAlpha = ((1f - p) * 0.60f).coerceIn(0f, 1f)
-
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                smokeGreenBright.copy(alpha = smokeAlpha),
-                                smokeGreenMid.copy(alpha = smokeAlpha * 0.38f),
-                                Color.Transparent
-                            ),
-                            center = Offset(smokeX, smokeY),
-                            radius = smokeRadius
-                        ),
-                        radius = smokeRadius,
-                        center = Offset(smokeX, smokeY)
-                    )
-                }
-            }
-        }
-    }
 }
 @Composable
 fun CyberGraphicalConnectDeck(

@@ -465,7 +465,7 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                         isLiveFollow = !isLiveFollow
                                         KpcToast.makeText(
                                             context,
-                                            if (isLiveFollow) if (isFa) "KeepLog: زنده ▶" else "KeepLog: LIVE ▶" else if (isFa) "KeepLog: متوقف ⏸" else "KeepLog: PAUSED ⏸",
+                                            if (isLiveFollow) if (isFa) "DoLog: زنده ▶" else "DoLog: LIVE ▶" else if (isFa) "DoLog: متوقف ⏸" else "DoLog: PAUSED ⏸",
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
@@ -477,7 +477,7 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                         .background(if (isLiveFollow) Color(0xFF2DD4BF).copy(alpha = pulseAlpha) else Color(0xFFF59E0B))
                                 )
                                 Text(
-                                    text = "KeepLog [${if (isLiveFollow) "LIVE" else "PAUSED"} • ${filteredLines.size}] | ${if (isVpnUp) "CONNECTED ($protoLabel)" else "STANDBY"} | ${CoreBridge.activeEngineLabel}",
+                                    text = "DoLog [${if (isLiveFollow) "LIVE" else "PAUSED"} • ${filteredLines.size}] | ${if (isVpnUp) "CONNECTED ($protoLabel)" else "STANDBY"} | ${CoreBridge.activeEngineLabel}",
                                     color = if (isLiveFollow) Color(0xFFE2E8F0) else Color(0xFFFDE68A),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -497,7 +497,7 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                     isLiveFollow = !isLiveFollow
                                     KpcToast.makeText(
                                         context,
-                                        if (isLiveFollow) if (isFa) "KeepLog: زنده ▶" else "KeepLog: LIVE ▶" else if (isFa) "KeepLog: متوقف ⏸" else "KeepLog: PAUSED ⏸",
+                                        if (isLiveFollow) if (isFa) "DoLog: زنده ▶" else "DoLog: LIVE ▶" else if (isFa) "DoLog: متوقف ⏸" else "DoLog: PAUSED ⏸",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -796,7 +796,7 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                 lastTappedLineIdx = -1
                             } else {
                                 clipboard.setText(AnnotatedString(filteredLines.joinToString("\n")))
-                                KpcToast.makeText(context, if (isFa) "کل گزارش KeepLog کپی شد ✓" else "All KeepLog copied ✓", Toast.LENGTH_SHORT).show()
+                                KpcToast.makeText(context, if (isFa) "کل گزارش DoLog کپی شد ✓" else "All DoLog copied ✓", Toast.LENGTH_SHORT).show()
                             }
                         }
 
@@ -828,7 +828,7 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (isFa) "// کنسول تمام‌صفحه KeepLog\n// یک کانفیگ را از بالا انتخاب کرده و «▶ تست انتخاب‌شده» را بزنید." else "// KeepLog Full-Screen Diagnostic Console\n// Select a config at the top and tap '▶ Diag Selected' to stream detailed packets & core events.",
+                                    text = if (isFa) "// کنسول تمام‌صفحه DoLog\n// یک کانفیگ را از بالا انتخاب کرده و «▶ تست انتخاب‌شده» را بزنید." else "// DoLog Full-Screen Diagnostic Console\n// Select a config at the top and tap '▶ Diag Selected' to stream detailed packets & core events.",
                                     color = Color(0xFF475569),
                                     fontSize = 11.5.sp,
                                     fontFamily = FontFamily.Monospace,

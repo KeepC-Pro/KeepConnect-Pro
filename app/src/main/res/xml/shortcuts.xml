@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="toggle_vpn"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_vpn_short"
+        android:shortcutLongLabel="@string/shortcut_vpn_long">
+        <intent
+            android:action="com.example.vpnclient.ACTION_SHORTCUT_TOGGLE_VPN"
+            android:targetPackage="com.example.vpnclient"
+            android:targetClass="com.example.vpnclient.service.ShortcutToggleActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="toggle_dns"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutShortLabel="@string/shortcut_dns_short"
+        android:shortcutLongLabel="@string/shortcut_dns_long">
+        <intent
+            android:action="com.example.vpnclient.ACTION_SHORTCUT_TOGGLE_DNS"
+            android:targetPackage="com.example.vpnclient"
+            android:targetClass="com.example.vpnclient.service.ShortcutToggleActivity" />
+    </shortcut>
+</shortcuts>

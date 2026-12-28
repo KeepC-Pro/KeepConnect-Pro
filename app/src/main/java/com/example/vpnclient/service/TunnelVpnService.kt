@@ -105,6 +105,7 @@ class TunnelVpnService : VpnService() {
         }
 
         fun start(context: Context, configJson: String, bypassLan: Boolean = false) {
+            userRequestedStop = false
             isConnecting = true
             AppLogger.init(context)
             AppLogger.saveLastConfig(context, configJson)
@@ -266,7 +267,7 @@ class TunnelVpnService : VpnService() {
                     .addAddress("fd00:1::1", 126)
                     .addRoute("::", 0)
                     .addDnsServer("8.8.8.8")
-                try { b.setBlocking(true) } catch (_: Throwable) {}
+                try { b.setBlocking(false) } catch (_: Throwable) {}
                 try { b.addDisallowedApplication(packageName) } catch (_: Throwable) {}
                 vpnInterface = b.establish()
             } catch (_: Throwable) {}
@@ -356,12 +357,22 @@ class TunnelVpnService : VpnService() {
             receiverRegistered = false
         }
         try { com.example.vpnclient.core.WifiShareProxyServer.stop() } catch (_: Throwable) {}
+        try { CoreBridge.stopXray(keepAwgProxy = false, waitForFinish = true) } catch (_: Throwable) {}
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+                setUnderlyingNetworks(null)
+            }
+        } catch (_: Throwable) {}
         try {
             val pfd = vpnInterface
             vpnInterface = null
             pfd?.close()
         } catch (_: Throwable) {}
-        try { CoreBridge.stopXray(false) } catch (_: Throwable) {}
+        try { CoreBridge.forceReleaseAllTunFds() } catch (_: Throwable) {}
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            cm?.bindProcessToNetwork(null)
+        } catch (_: Throwable) {}
         try {
             com.example.vpnclient.core.AetherBridge.protectActiveSocket(null)
             com.example.vpnclient.core.CleanIpScannerEngine.protectActiveSocket(null)
@@ -369,6 +380,13 @@ class TunnelVpnService : VpnService() {
         } catch (_: Throwable) {}
         if (activeInstance === this) activeInstance = null
         super.onDestroy()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!isVpnActive && !isConnecting && !isProxyOnlyActive) {
+            stopVpn()
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onRevoke() {
@@ -772,7 +790,6 @@ class TunnelVpnService : VpnService() {
         com.example.vpnclient.core.PsiphonChainBridge.protectActiveSocket(this@TunnelVpnService)
         com.example.vpnclient.core.NetworkScannerEngine.protectActiveSocket(this@TunnelVpnService)
         com.example.vpnclient.core.FirefoxVpnEngine.protectActiveSocket(this@TunnelVpnService)
-        com.example.vpnclient.core.OperaVpnEngine.protectActiveSocket(this@TunnelVpnService)
         com.example.vpnclient.core.RiseupVpnEngine.protectActiveSocket(this@TunnelVpnService)
         com.example.vpnclient.core.SshTunnelBridge.protectActiveSocket(this@TunnelVpnService)
         com.example.vpnclient.core.SniScannerEngine.protectActiveSocket(this@TunnelVpnService)
@@ -915,9 +932,8 @@ class TunnelVpnService : VpnService() {
                                         try { b.addAddress("fd00:1::1", 126); b.addRoute("::", 0) } catch (_: Throwable) {}
                                     }
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) b.setMetered(false)
-                                    if (prefs.getBoolean("kill_switch_enabled", true)) {
-                                        try { b.setBlocking(true) } catch (_: Throwable) {}
-                                    }
+                                    // Always use non-blocking TUN fd on Android 14–17 so disconnect never deadlocks netd routes
+                                    try { b.setBlocking(false) } catch (_: Throwable) {}
                                     val splitPkgs = AppFilterManager.getSelectedPackages(this@TunnelVpnService)
                                     if (AppFilterManager.isModeInclude(this@TunnelVpnService) && splitPkgs.isNotEmpty()) {
                                         splitPkgs.filter { it != packageName }.forEach { try { b.addAllowedApplication(it) } catch (_: Throwable) {} }
@@ -933,7 +949,7 @@ class TunnelVpnService : VpnService() {
                                 onStatus = { st -> AppLogger.log(st) }
                             )
                             if (!ovpnOk) {
-                                toast("ERROR: OpenVPN connection failed (check KeepLog)")
+                                toast("ERROR: OpenVPN connection failed (check DoLog)")
                                 stopVpn()
                                 return@synchronized
                             }
@@ -1007,9 +1023,9 @@ class TunnelVpnService : VpnService() {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             builder.setMetered(false)
                         }
-                        if (prefs.getBoolean("kill_switch_enabled", true)) {
-                            try { builder.setBlocking(true) } catch (_: Throwable) {}
-                        }
+                        // Always use non-blocking TUN fd on Android 14–17 so native epoll/read loops
+                        // never deadlock on disconnect and leave zombie tun0 routes blocking domestic apps.
+                        try { builder.setBlocking(false) } catch (_: Throwable) {}
 
                         val splitPackages = AppFilterManager.getSelectedPackages(this@TunnelVpnService)
                         val splitIncludeMode = AppFilterManager.isModeInclude(this@TunnelVpnService)
@@ -1028,6 +1044,7 @@ class TunnelVpnService : VpnService() {
                             }
                         }
 
+                        if (mySeq != connectSeq.get() || userRequestedStop) return@synchronized
                         try { vpnInterface?.close() } catch (_: Throwable) {}
                         vpnInterface = builder.establish()
                         com.example.vpnclient.core.AwgLocalProxy.protectActiveSocket(this@TunnelVpnService)
@@ -1037,19 +1054,43 @@ class TunnelVpnService : VpnService() {
                             stopVpn()
                             return@synchronized
                         }
+                        if (mySeq != connectSeq.get() || userRequestedStop) {
+                            try {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) setUnderlyingNetworks(null)
+                            } catch (_: Throwable) {}
+                            try { vpnInterface = null; pfd.close() } catch (_: Throwable) {}
+                            try { CoreBridge.forceReleaseAllTunFds() } catch (_: Throwable) {}
+                            return@synchronized
+                        }
                         tunFd = pfd.fd
                         lastTunFd = tunFd
                     }
 
-                    if (mySeq != connectSeq.get()) return@synchronized
+                    if (mySeq != connectSeq.get() || userRequestedStop) {
+                        if (!proxyOnlyMode) {
+                            try {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) setUnderlyingNetworks(null)
+                            } catch (_: Throwable) {}
+                            try { val p = vpnInterface; vpnInterface = null; p?.close() } catch (_: Throwable) {}
+                            try { CoreBridge.forceReleaseAllTunFds() } catch (_: Throwable) {}
+                        }
+                        return@synchronized
+                    }
                     val started = CoreBridge.runXray(vpnJson, tunFd)
                     if (!started) {
                         toast("ERROR: Core engine failed: " + CoreBridge.lastError)
                         stopVpn()
                         return@synchronized
                     }
-                    if (mySeq != connectSeq.get()) {
-                        try { CoreBridge.stopXray(false) } catch (_: Throwable) {}
+                    if (mySeq != connectSeq.get() || userRequestedStop) {
+                        try { CoreBridge.stopXray(keepAwgProxy = false, waitForFinish = true) } catch (_: Throwable) {}
+                        if (!proxyOnlyMode) {
+                            try {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) setUnderlyingNetworks(null)
+                            } catch (_: Throwable) {}
+                            try { val p = vpnInterface; vpnInterface = null; p?.close() } catch (_: Throwable) {}
+                            try { CoreBridge.forceReleaseAllTunFds() } catch (_: Throwable) {}
+                        }
                         return@synchronized
                     }
 
@@ -1105,12 +1146,28 @@ class TunnelVpnService : VpnService() {
         lastTunFd = -1
         unregisterNetworkMonitor()
         try { com.example.vpnclient.core.WifiShareProxyServer.stop() } catch (_: Throwable) {}
+        // Android 14–17 clean teardown order:
+        // 1) Stop native cores & release duplicated /dev/tun fds synchronously (bounded wait)
+        try { CoreBridge.stopXray(keepAwgProxy = false, waitForFinish = true) } catch (_: Throwable) {}
+        // 2) Detach underlying physical network binding before closing TUN
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+                setUnderlyingNetworks(null)
+            }
+        } catch (_: Throwable) {}
+        // 3) Close Android VpnService ParcelFileDescriptor
         try {
             val pfd = vpnInterface
             vpnInterface = null
             pfd?.close()
         } catch (_: Throwable) {}
-        try { CoreBridge.stopXray(false) } catch (_: Throwable) {}
+        // 4) Final /proc/self/fd sweep so zero zombie tun0 fds keep netd routes alive
+        try { CoreBridge.forceReleaseAllTunFds() } catch (_: Throwable) {}
+        // 5) Reset any process network binding so domestic & banking apps immediately get clean default network/DNS
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            cm?.bindProcessToNetwork(null)
+        } catch (_: Throwable) {}
         try {
             com.example.vpnclient.core.AetherBridge.protectActiveSocket(null)
             com.example.vpnclient.core.CleanIpScannerEngine.protectActiveSocket(null)

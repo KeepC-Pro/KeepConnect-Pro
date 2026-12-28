@@ -148,21 +148,6 @@ data class ParsedConfig(
             val fxPort = port.takeIf { it in 1..65535 } ?: 2499
             return "firefoxvpn://$cc@$fxHost:$fxPort?${params.joinToString("&")}$remarkCommon"
         }
-        if (proto == "operavpn") {
-            val userPart = if (uuid.isNotBlank() && encryption.isNotBlank() && encryption != "none") {
-                "${URLEncoder.encode(uuid.trim(), "UTF-8")}:${URLEncoder.encode(encryption.trim(), "UTF-8")}"
-            } else {
-                URLEncoder.encode(uuid.trim().ifBlank { "auto" }, "UTF-8")
-            }
-            val opHost = hostPartCommon.ifBlank { "auto" }
-            val opPort = port.takeIf { it in 1..65535 } ?: 443
-            val params = mutableListOf<String>()
-            if (spiderX.isNotBlank()) params.add("region=" + URLEncoder.encode(spiderX.trim().uppercase(), "UTF-8"))
-            if (sni.isNotBlank()) params.add("sni=" + URLEncoder.encode(sni.trim(), "UTF-8"))
-            if (allowInsecure) params.add("frag=1")
-            val q = if (params.isNotEmpty()) "?" + params.joinToString("&") else ""
-            return "operavpn://$userPart@$opHost:$opPort$q$remarkCommon"
-        }
         if (proto == "ssh") {
             val auth = if (encryption.isNotBlank() && encryption != "none") {
                 "${URLEncoder.encode(uuid.trim().ifBlank { "root" }, "UTF-8")}:${URLEncoder.encode(encryption.trim(), "UTF-8")}"
@@ -1037,7 +1022,6 @@ object ConfigParser {
             trimmed.startsWith("firefoxvpn://", ignoreCase = true) ||
             trimmed.startsWith("fxvpn://", ignoreCase = true) ||
             trimmed.startsWith("ffvpn://", ignoreCase = true) -> parseFirefoxVpnUri(trimmed)
-            trimmed.startsWith("operavpn://", ignoreCase = true) -> parseOperaVpnUri(trimmed)
             trimmed.startsWith("ssh://", ignoreCase = true) -> parseSshUri(trimmed)
             trimmed.startsWith("aether://", ignoreCase = true) ||
             trimmed.startsWith("gool://", ignoreCase = true) ||
@@ -1208,48 +1192,6 @@ object ConfigParser {
                 spiderX = cc,
                 allowInsecure = (frag == "sni" || frag == "first-byte" || frag == "1")
             ).also { cacheConfig(it) }
-        } catch (_: Throwable) {
-            null
-        }
-    }
-
-    private fun parseOperaVpnUri(rawUri: String): ParsedConfig? {
-        return try {
-            val trimmed = rawUri.trim()
-            val hashIdx = trimmed.indexOf('#')
-            val hashRemark = if (hashIdx != -1 && hashIdx + 1 < trimmed.length) decodeUrlParam(trimmed.substring(hashIdx + 1)).trim() else ""
-            val normalized = "vless://" + trimmed.substringAfter("://")
-            val qMap = extractRawQueryParams(normalized)
-            val bodyBeforeQuery = (if (hashIdx != -1) trimmed.substring(0, hashIdx) else trimmed).substringAfter("://").substringBefore("?").trim('/')
-            var devId = ""
-            var devPass = ""
-            var hostPort = bodyBeforeQuery
-            if (bodyBeforeQuery.contains("@")) {
-                val authPart = bodyBeforeQuery.substringBeforeLast("@")
-                hostPort = bodyBeforeQuery.substringAfterLast("@")
-                if (authPart.contains(":")) {
-                    devId = decodeUrlParam(authPart.substringBefore(":")).trim()
-                    devPass = decodeUrlParam(authPart.substringAfter(":")).trim()
-                } else {
-                    devId = decodeUrlParam(authPart).trim()
-                }
-            }
-            if (devId.equals("auto", true)) devId = ""
-            val (h, p) = splitHostAndPort(hostPort, 443)
-            val region = (qMap["region"] ?: "EU").trim().uppercase().ifBlank { "EU" }
-            val sni = (qMap["sni"] ?: "").trim()
-            val frag = qMap["frag"] == "1" || qMap["frag"].equals("true", true)
-            ParsedConfig(
-                protocol = "operavpn",
-                name = hashRemark.ifBlank { "Opera VPN • $region" },
-                server = h.ifBlank { "auto" },
-                port = p.takeIf { it in 1..65535 } ?: 443,
-                uuid = devId,
-                encryption = devPass.ifBlank { "none" },
-                sni = sni,
-                spiderX = region,
-                allowInsecure = frag
-            )
         } catch (_: Throwable) {
             null
         }

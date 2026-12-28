@@ -32,7 +32,6 @@ object CoreBridge {
   fun getActiveSocks5Port(): Int {
     return when {
       FirefoxVpnEngine.isRunning && FirefoxVpnEngine.activeLocalPort in 1024..65535 -> FirefoxVpnEngine.activeLocalPort
-      OperaVpnEngine.isRunning && OperaVpnEngine.activeLocalPort in 1024..65535 -> OperaVpnEngine.activeLocalPort
       SshTunnelBridge.isRunning && SshTunnelBridge.activeLocalPort in 1024..65535 -> SshTunnelBridge.activeLocalPort
       AetherBridge.isAetherActive && AetherBridge.activeSocksPort in 1024..65535 -> AetherBridge.activeSocksPort
       V2FlyBridge.isV2FlyActive -> V2FlyBridge.activeSocksPort
@@ -78,6 +77,33 @@ object CoreBridge {
                 }
             } catch (_: Throwable) {}
         }
+    }
+
+    /**
+     * Android 14–17 safety net: sweeps /proc/self/fd for any leaked or dup'd /dev/tun descriptors
+     * so Linux destroys the tun0 interface immediately on disconnect and restores default routing/DNS
+     * for all domestic apps (including Iranian banking apps).
+     */
+    fun forceReleaseAllTunFds() {
+        val tracked = activeSafeTunFd
+        activeSafeTunFd = -1
+        if (tracked > 2) {
+            forceReleaseSafeFd(tracked)
+        }
+        try {
+            val fdDir = File("/proc/self/fd")
+            val entries = fdDir.list() ?: return
+            for (name in entries) {
+                val fdNum = name.toIntOrNull() ?: continue
+                if (fdNum <= 2) continue
+                try {
+                    val link = android.system.Os.readlink("/proc/self/fd/$fdNum").lowercase()
+                    if (link == "/dev/tun" || link.endsWith("/tun") || link.contains("dev/net/tun")) {
+                        ParcelFileDescriptor.adoptFd(fdNum).close()
+                    }
+                } catch (_: Throwable) {}
+            }
+        } catch (_: Throwable) {}
     }
 
     private fun detachSafeFd(rawFd: Int): Int {
@@ -127,7 +153,6 @@ object CoreBridge {
             DnsTunnelLocalProxy.init(context)
             AetherBridge.init(context)
             FirefoxVpnEngine.init(context)
-            OperaVpnEngine.init(context)
             ConfigGenerator.syncRoutingPrefs(context)
             try { go.Seq.setContext(context.applicationContext) } catch (_: Throwable) {}
             val assetDir = context.filesDir
@@ -1047,9 +1072,6 @@ object CoreBridge {
         if (low.startsWith("firefoxvpn://") || low.startsWith("fxvpn://") || low.startsWith("ffvpn://")) {
             return "FIREFOX-VPN"
         }
-        if (low.startsWith("operavpn://")) {
-            return "OPERA-VPN"
-        }
         if (low.startsWith("ssh://")) {
             return "SSH-TUNNEL"
         }
@@ -1063,7 +1085,6 @@ object CoreBridge {
         if (parsed != null) {
             val pLow = parsed.protocol.lowercase()
             if (pLow in listOf("firefoxvpn", "fxvpn", "ffvpn")) return "FIREFOX-VPN"
-            if (pLow == "operavpn") return "OPERA-VPN"
             if (pLow == "ssh") return "SSH-TUNNEL"
             if (pLow == "openvpn" || pLow == "ovpn") return "OPENVPN"
             if (pLow == "amneziawg" || pLow == "awg") return "AMNEZIA"
@@ -1401,36 +1422,6 @@ object CoreBridge {
         }
       }
     }
-        if (targetEngine == "OPERA-VPN") {
-            val parsedOp = ConfigParser.parse(currentRawUri.ifBlank { configJson })
-            if (parsedOp == null) {
-                lastError = "Invalid Opera VPN config"
-                return false
-            }
-            val opPort = OperaVpnEngine.start(null, parsedOp)
-            if (opPort <= 0) {
-                lastError = OperaVpnEngine.lastError.ifBlank { "Opera VPN failed to start" }
-                return false
-            }
-            val opBridgeJson = buildFirefoxVpnBridgeJson(opPort, tunFd > 0)
-            val newController = Libv2ray.newCoreController(callbackHandler) ?: run {
-                OperaVpnEngine.stop()
-                return false
-            }
-            controller = newController
-            val safeFd = if (tunFd > 0) detachSafeFd(tunFd) else 0
-            return try {
-                newController.startLoop(opBridgeJson, safeFd)
-                true
-            } catch (e: Throwable) {
-                lastError = "Opera VPN TUN bridge failed: ${e.message}"
-                AppLogger.log("ERROR: $lastError")
-                controller = null
-                forceReleaseSafeFd(safeFd)
-                OperaVpnEngine.stop()
-                false
-            }
-        }
         if (targetEngine == "SSH-TUNNEL") {
             val parsedSsh = ConfigParser.parse(currentRawUri.ifBlank { configJson })
             if (parsedSsh == null) {
@@ -1569,7 +1560,6 @@ object CoreBridge {
         teardownExecutor.execute {
             try { AetherBridge.stopAether() } catch (_: Throwable) {}
             try { FirefoxVpnEngine.stop() } catch (_: Throwable) {}
-            try { OperaVpnEngine.stop() } catch (_: Throwable) {}
             try { SshTunnelBridge.stop() } catch (_: Throwable) {}
             try { OpenVpnEngine.stop() } catch (_: Throwable) {}
             try { DnsTunnelLocalProxy.stop() } catch (_: Throwable) {}
@@ -1578,12 +1568,14 @@ object CoreBridge {
     }
 
     @JvmOverloads
-    fun stopXray(keepAwgProxy: Boolean = false) {
+    fun stopXray(keepAwgProxy: Boolean = false, waitForFinish: Boolean = false) {
         val ctrlToStop = controller
         controller = null
         val fdToRelease = activeSafeTunFd
         activeSafeTunFd = -1
         val stopTask = Runnable {
+            // Release duplicated /dev/tun descriptor FIRST so any native epoll/read loop unblocks immediately
+            try { forceReleaseSafeFd(fdToRelease) } catch (_: Throwable) {}
             if (!keepAwgProxy) {
                 try { AwgLocalProxy.stop() } catch (_: Throwable) {}
             }
@@ -1593,7 +1585,6 @@ object CoreBridge {
             try { AetherBridge.stopAether() } catch (_: Throwable) {}
             try { OpenVpnEngine.stop() } catch (_: Throwable) {}
             try { FirefoxVpnEngine.stop() } catch (_: Throwable) {}
-            try { OperaVpnEngine.stop() } catch (_: Throwable) {}
             try { SshTunnelBridge.stop() } catch (_: Throwable) {}
             try { SingBoxBridge.stopSingBox() } catch (_: Throwable) {}
             try { V2FlyBridge.stopV2Fly() } catch (_: Throwable) {}
@@ -1605,10 +1596,14 @@ object CoreBridge {
                     AppLogger.log("stopXray error: ${e.message}")
                 }
             }
-            try { forceReleaseSafeFd(fdToRelease) } catch (_: Throwable) {}
+            // Final sweep to ensure zero zombie /dev/tun fds remain on Android 14–17
+            try { forceReleaseAllTunFds() } catch (_: Throwable) {}
         }
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
-            teardownExecutor.execute(stopTask)
+            val fut = teardownExecutor.submit(stopTask)
+            if (waitForFinish) {
+                try { fut.get(1500L, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: Throwable) {}
+            }
         } else {
             stopTask.run()
         }
@@ -1633,9 +1628,6 @@ object CoreBridge {
             }
             if (pLower in listOf("firefoxvpn", "fxvpn", "ffvpn")) {
                 return FirefoxVpnEngine.measureEdgePing(parsedCheck, timeoutMs)
-            }
-            if (pLower == "operavpn") {
-                return OperaVpnEngine.measureGatewayPing(parsedCheck, timeoutMs)
             }
             if (pLower == "ssh") {
                 return SshTunnelBridge.measurePing(parsedCheck, timeoutMs)
@@ -1739,9 +1731,6 @@ object CoreBridge {
         if (proto in listOf("firefoxvpn", "fxvpn", "ffvpn")) {
             return FirefoxVpnEngine.measureEdgePing(parsed, timeoutMs)
         }
-        if (proto == "operavpn") {
-            return OperaVpnEngine.measureGatewayPing(parsed, timeoutMs)
-        }
         if (proto == "ssh") {
             return SshTunnelBridge.measurePing(parsed, timeoutMs)
         }
@@ -1818,7 +1807,6 @@ object CoreBridge {
     fun isRunning(): Boolean {
         if (OpenVpnEngine.isRunning) return true
         if (FirefoxVpnEngine.isRunning) return true
-        if (OperaVpnEngine.isRunning) return true
         if (SshTunnelBridge.isRunning) return true
         if (DnsTunnelLocalProxy.isActive()) return true
         if (SingBoxBridge.isSingBoxActive) return true
