@@ -949,7 +949,7 @@ class TunnelVpnService : VpnService() {
                                 onStatus = { st -> AppLogger.log(st) }
                             )
                             if (!ovpnOk) {
-                                toast("ERROR: OpenVPN connection failed (check DoLog)")
+                                toast("ERROR: OpenVPN connection failed (check DogLog)")
                                 stopVpn()
                                 return@synchronized
                             }

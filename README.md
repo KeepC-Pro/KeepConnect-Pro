@@ -62,7 +62,7 @@ KeepConnect Pro integrates multiple native engines and protocol bridges behind a
 ## Key Features
 
 - **Modern Sculpted UI**: Sacred-geometry Flower of Life connect orb, refined Settings control center, interactive MTU slider & preset keycaps, Android Launcher App Shortcuts, and Quick Settings tiles.
-- **DoLog Live Diagnostic Console**: Real-time core packet/handshake streaming, selectable line copy, and per-config live diagnostics.
+- **DogLog Live Diagnostic Console**: Real-time core packet/handshake streaming, selectable line copy, and per-config live diagnostics.
 - **7-in-1 Pro Scanner Suite**:
   - Clean IPv4 / IPv6 Scanner (11 CDN providers, up to 500 IPs, TLS & HTTPing, Colo detection)
   - WARP / MASQUE Endpoint Scanner (UDP, MASQUE H2 & H3 QUIC)
@@ -75,7 +75,7 @@ KeepConnect Pro integrates multiple native engines and protocol bridges behind a
 
 ## Tech Stack & Repository Structure
 
-- **Kotlin & Jetpack Compose** (`app/src/main/java/`) — Android app, sculpted UI, protocol bridges, scanners, `DoLog`
+- **Kotlin & Jetpack Compose** (`app/src/main/java/`) — Android app, sculpted UI, protocol bridges, scanners, `DogLog`
 - **XML** (`app/src/main/res/`, `AndroidManifest.xml`) — Adaptive icons, launcher shortcuts, Quick Settings tiles, notifications
 - **Go** (`native/go/`) — Multi-core JSON/VLESS config validator & Android ABI binary manifest verifier
 - **Rust** (`native/rust/`) — Aether / WARP / MASQUE endpoint, obfuscation noise, and CLI argument validator

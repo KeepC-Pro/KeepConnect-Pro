@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -465,7 +467,7 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                         isLiveFollow = !isLiveFollow
                                         KpcToast.makeText(
                                             context,
-                                            if (isLiveFollow) if (isFa) "DoLog: زنده ▶" else "DoLog: LIVE ▶" else if (isFa) "DoLog: متوقف ⏸" else "DoLog: PAUSED ⏸",
+                                            if (isLiveFollow) if (isFa) "DogLog: زنده ▶" else "DogLog: LIVE ▶" else if (isFa) "DogLog: متوقف ⏸" else "DogLog: PAUSED ⏸",
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
@@ -476,8 +478,14 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                         .clip(CircleShape)
                                         .background(if (isLiveFollow) Color(0xFF2DD4BF).copy(alpha = pulseAlpha) else Color(0xFFF59E0B))
                                 )
+                                Icon(
+                                    imageVector = ImageVector.vectorResource(com.example.vpnclient.R.drawable.ic_dog_log),
+                                    contentDescription = "DogLog",
+                                    tint = if (isLiveFollow) Color(0xFF2DD4BF) else Color(0xFFF59E0B),
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Text(
-                                    text = "DoLog [${if (isLiveFollow) "LIVE" else "PAUSED"} • ${filteredLines.size}] | ${if (isVpnUp) "CONNECTED ($protoLabel)" else "STANDBY"} | ${CoreBridge.activeEngineLabel}",
+                                    text = "DogLog [${if (isLiveFollow) "LIVE" else "PAUSED"} • ${filteredLines.size}] | ${if (isVpnUp) "CONNECTED ($protoLabel)" else "STANDBY"} | ${CoreBridge.activeEngineLabel}",
                                     color = if (isLiveFollow) Color(0xFFE2E8F0) else Color(0xFFFDE68A),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -497,7 +505,7 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                     isLiveFollow = !isLiveFollow
                                     KpcToast.makeText(
                                         context,
-                                        if (isLiveFollow) if (isFa) "DoLog: زنده ▶" else "DoLog: LIVE ▶" else if (isFa) "DoLog: متوقف ⏸" else "DoLog: PAUSED ⏸",
+                                        if (isLiveFollow) if (isFa) "DogLog: زنده ▶" else "DogLog: LIVE ▶" else if (isFa) "DogLog: متوقف ⏸" else "DogLog: PAUSED ⏸",
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -796,7 +804,7 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                 lastTappedLineIdx = -1
                             } else {
                                 clipboard.setText(AnnotatedString(filteredLines.joinToString("\n")))
-                                KpcToast.makeText(context, if (isFa) "کل گزارش DoLog کپی شد ✓" else "All DoLog copied ✓", Toast.LENGTH_SHORT).show()
+                                KpcToast.makeText(context, if (isFa) "کل گزارش DogLog کپی شد ✓" else "All DogLog copied ✓", Toast.LENGTH_SHORT).show()
                             }
                         }
 
@@ -828,7 +836,7 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (isFa) "// کنسول تمام‌صفحه DoLog\n// یک کانفیگ را از بالا انتخاب کرده و «▶ تست انتخاب‌شده» را بزنید." else "// DoLog Full-Screen Diagnostic Console\n// Select a config at the top and tap '▶ Diag Selected' to stream detailed packets & core events.",
+                                    text = if (isFa) "// کنسول تمام‌صفحه DogLog\n// یک کانفیگ را از بالا انتخاب کرده و «▶ تست انتخاب‌شده» را بزنید." else "// DogLog Full-Screen Diagnostic Console\n// Select a config at the top and tap '▶ Diag Selected' to stream detailed packets & core events.",
                                     color = Color(0xFF475569),
                                     fontSize = 11.5.sp,
                                     fontFamily = FontFamily.Monospace,

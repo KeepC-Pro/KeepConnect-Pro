@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.automirrored.rounded.AltRoute
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -1507,8 +1508,8 @@ fun MainVpnScreen() {
                                 showSubscriptionDialog = true
                             }
                             DrawerSculptedRow(
-                                label = if (isFa) "گزارش سیستم (DoLog)" else "DoLog",
-                                icon = Icons.Rounded.MonitorHeart,
+                                label = if (isFa) "گزارش سیستم (DogLog)" else "DogLog",
+                                icon = ImageVector.vectorResource(com.example.vpnclient.R.drawable.ic_dog_log),
                                 colorStart = Color(0xFF2DD4BF),
                                 colorEnd = Color(0xFF0284C7)
                             ) {
@@ -2741,9 +2742,9 @@ fun MainVpnScreen() {
                   showGeoTrafficDialog = true; showUniversalSearchDialog = false; serverSearchQuery = ""
                 },
                 QuickSettingItem(
-                  if (isFa) "گزارش سیستم (DoLog)" else "DoLog Console",
+                  if (isFa) "گزارش سیستم (DogLog)" else "DogLog Console",
                   if (isFa) "مشاهده زنده لاگ‌های هسته و تست عمیق" else "Open live diagnostic terminal & logs",
-                  "log dolog keeplog kpc diagnostic console لاگ تست گزارش",
+                  "log doglog dolog keeplog kpc diagnostic console لاگ تست گزارش",
                   badge = "TOOL"
                 ) {
                   AppLogger.init(context); AppLogger.showLogDialog = true; showUniversalSearchDialog = false; serverSearchQuery = ""
