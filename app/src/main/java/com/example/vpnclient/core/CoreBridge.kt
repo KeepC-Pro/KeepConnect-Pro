@@ -1705,8 +1705,8 @@ object CoreBridge {
             parsedCheck.port in 1..65535 &&
             parsedCheck.protocol.lowercase() in listOf("vless", "vmess", "trojan", "ss", "shadowsocks", "ssr", "socks", "socks5", "http", "https") &&
             parsedCheck.networkType.lowercase() !in listOf("kcp", "mkcp", "quic", "hysteria", "hysteria2")
-        if (isDirectTcpProto && parsedCheck != null) {
-            val (tcpRtt, ip) = fastTcpPreCheckAndResolve(parsedCheck.server, parsedCheck.port, timeoutMs.coerceAtMost(1400))
+        if (isDirectTcpProto) {
+            val (tcpRtt, ip) = fastTcpPreCheckAndResolve(parsedCheck!!.server, parsedCheck.port, timeoutMs.coerceAtMost(1400))
             if (tcpRtt <= 0L) return -1L
             preResolvedIp = ip
         }

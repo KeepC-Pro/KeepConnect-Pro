@@ -61,7 +61,10 @@ jobs:
           KPC_PUSH_MIRROR_2: ${{ secrets.KPC_PUSH_MIRROR_2 }}
           KPC_VIP_MASTER_SALT: ${{ secrets.KPC_VIP_MASTER_SALT }}
           KPC_SUPPORT_URL: ${{ secrets.KPC_SUPPORT_URL }}
-        run: ./gradlew assembleRelease assembleFdroid --no-daemon --no-configuration-cache --stacktrace
+          GRADLE_OPTS: "-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+        run: |
+          ./gradlew assembleRelease --no-daemon --no-configuration-cache --max-workers=2 --stacktrace
+          ./gradlew assembleFdroid --no-daemon --no-configuration-cache --max-workers=2 --stacktrace
 
       - name: Package Clean Named Signed APKs
         run: |
@@ -94,4 +97,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: release-apks/*.apk
+          draft: false
+          prerelease: false
           generate_release_notes: true
