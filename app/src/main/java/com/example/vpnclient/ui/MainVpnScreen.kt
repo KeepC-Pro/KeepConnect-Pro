@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.automirrored.rounded.AltRoute
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -1509,9 +1508,24 @@ fun MainVpnScreen() {
                             }
                             DrawerSculptedRow(
                                 label = if (isFa) "گزارش سیستم (DogLog)" else "DogLog",
-                                icon = ImageVector.vectorResource(com.example.vpnclient.R.drawable.ic_dog_log),
-                                colorStart = Color(0xFF2DD4BF),
-                                colorEnd = Color(0xFF0284C7)
+                                colorStart = Color(0xFFF59E0B),
+                                colorEnd = Color(0xFFEA580C),
+                                customLeading = {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFEA580C))))
+                                    ) {
+                                        Icon(
+                                            painter = androidx.compose.ui.res.painterResource(id = com.example.vpnclient.R.drawable.ic_dog_log),
+                                            contentDescription = "DogLog",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                }
                             ) {
                                 coroutineScope.launch { drawerState.close() }
                                 AppLogger.init(context)
@@ -1567,19 +1581,10 @@ fun MainVpnScreen() {
                                     showFreeConfigFinderDialog = true
                                 }
                                 DrawerSculptedRow(
-                                    label = if (isFa) "Firefox VPN (\u0631\u0627\u06cc\u06af\u0627\u0646 \u0645\u0648\u0632\u06cc\u0644\u0627)" else "Firefox VPN (Mozilla)",
-                                    colorStart = Color(0xFFFF7139),
-                                    colorEnd = Color(0xFF0060DF),
-                                    customLeading = { FirefoxOfficialLogo(modifier = Modifier.size(30.dp)) }
-                                ) {
-                                    coroutineScope.launch { drawerState.close() }
-                                    showFirefoxVpnDialog = true
-                                }
-                                DrawerSculptedRow(
-                                    label = "Psiphon / WARP / Riseup / SSH",
+                                    label = if (isFa) "سرویس‌های رایگان (Psiphon / WARP / Firefox / Riseup / SSH)" else "Free VPN Services & Tunnels",
                                     icon = Icons.Rounded.Language,
                                     colorStart = Color(0xFFF97316),
-                                    colorEnd = Color(0xFFEA580C)
+                                    colorEnd = Color(0xFF0060DF)
                                 ) {
                                     coroutineScope.launch { drawerState.close() }
                                     extraServicesInitialTab = 0
@@ -1768,17 +1773,16 @@ fun MainVpnScreen() {
                                         }
                                     }
                                 }
-                            } else {
+                            } else if (currentTab != 0) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(10.dp))
-                                        .clickable { showAboutKeepConnectDialog = true }
                                         .padding(horizontal = 6.dp, vertical = 4.dp)
                                 ) {
                                     Text(
-                                        text = if (currentTab == 0) "KeepConnect Pro" else (if (isFa) "تنظیمات" else "Settings"),
+                                        text = if (isFa) "تنظیمات" else "Settings",
                                         color = if (AppTheme.isKeepTheme) KeepThemePalette.SacredGoldSoft else AppTheme.GrayLight,
                                         fontSize = 15.5.sp,
                                         fontWeight = FontWeight.Black,
@@ -2667,12 +2671,12 @@ fun MainVpnScreen() {
                   "firefox mozilla vpn fastly masque ip protection fpn \u0641\u0627\u06cc\u0631\u0641\u0627\u06a9\u0633 \u0645\u0648\u0632\u06cc\u0644\u0627",
                   badge = "TOOL"
                 ) {
-                  showFirefoxVpnDialog = true; showUniversalSearchDialog = false; serverSearchQuery = ""
+                  extraServicesInitialTab = 2; showExtraServicesHubDialog = true; showUniversalSearchDialog = false; serverSearchQuery = ""
                 },
                 QuickSettingItem(
-                  if (isFa) "Psiphon / Cloudflare WARP / Riseup / SSH" else "Psiphon / Cloudflare WARP / Riseup / SSH",
-                  if (isFa) "سایفون داخلی، کلودفلر WARP/MASQUE، رایزآپ رایگان و تونل SSH" else "Embedded Psiphon, Cloudflare WARP/MASQUE, Free Riseup VPN & SSH",
-                  "psiphon warp cloudflare masque riseup leap ssh tunnel free vpn سایفون کلودفلر وارپ رایزآپ",
+                  if (isFa) "Psiphon / WARP / Firefox / Riseup / SSH" else "Free VPN Services & Tunnels",
+                  if (isFa) "سایفون داخلی، کلودفلر WARP/MASQUE، فایرفاکس، رایزآپ و SSH" else "Embedded Psiphon, Cloudflare WARP/MASQUE, Firefox VPN, Riseup & SSH",
+                  "psiphon warp cloudflare masque firefox riseup leap ssh tunnel free vpn سایفون کلودفلر وارپ فایرفاکس رایزآپ",
                   badge = "TOOL"
                 ) {
                   extraServicesInitialTab = 0; showExtraServicesHubDialog = true; showUniversalSearchDialog = false; serverSearchQuery = ""
@@ -2744,7 +2748,7 @@ fun MainVpnScreen() {
                 QuickSettingItem(
                   if (isFa) "گزارش سیستم (DogLog)" else "DogLog Console",
                   if (isFa) "مشاهده زنده لاگ‌های هسته و تست عمیق" else "Open live diagnostic terminal & logs",
-                  "log doglog dolog keeplog kpc diagnostic console لاگ تست گزارش",
+                  "log doglog dolog keeplog kpc diagnostic console لاگ تست گزارش سگ",
                   badge = "TOOL"
                 ) {
                   AppLogger.init(context); AppLogger.showLogDialog = true; showUniversalSearchDialog = false; serverSearchQuery = ""
@@ -4112,6 +4116,21 @@ fun MainVpnScreen() {
     if (showExtraServicesHubDialog) {
         ExtraFreeVpnHubDialog(
             initialTab = extraServicesInitialTab,
+            onApplyPinnedIpToConfigs = { newFastlyIp ->
+                var changed = 0
+                for (i in servers.indices) {
+                    val s = servers[i]
+                    if (s.protocol.equals("FIREFOXVPN", true) || s.rawConfig.startsWith("firefoxvpn://", true)) {
+                        val p = ConfigParser.parse(s.rawConfig)
+                        if (p != null) {
+                            val newRaw = p.copy(host = newFastlyIp).toRawConfig().ifBlank { s.rawConfig }
+                            servers[i] = s.copy(rawConfig = newRaw)
+                            changed++
+                        }
+                    }
+                }
+                if (changed > 0) LocalSettings.saveServers(context, servers)
+            },
             onImportNode = { newNode, connectNow ->
                 kpcServerFilterMode = 0
                 val existingIdx = servers.indexOfFirst {
@@ -4902,40 +4921,40 @@ fun CyberGraphicalConnectDeck(
     glowPulse = 0.9f; orbitAngle = 0f; radarWave = 0f; statusLedBlink = 0.85f
   }
   val primaryEdge = when {
-    isKeepT -> if (isConnected) Color(0xFF34D399) else KeepThemePalette.SacredGold
-    isLight -> if (isConnected) Color(0xFF047857) else Color(0xFF025352)
-    else -> if (isConnected) Color(0xFF10B981) else Color(0xFF0F766E)
+    isKeepT -> if (isConnected) Color(0xFF34D399) else Color(0xFF38BDF8)
+    isLight -> if (isConnected) Color(0xFF047857) else Color(0xFF2563EB)
+    else -> if (isConnected) Color(0xFF10B981) else Color(0xFF3B82F6)
   }
   val secondaryAccent = when {
-    isKeepT -> if (isConnected) KeepThemePalette.AuroraCyan else KeepThemePalette.RoyalAmethyst
-    isLight -> if (isConnected) Color(0xFF0E7490) else Color(0xFF475569)
-    else -> if (isConnected) Color(0xFF22D3EE) else Color(0xFF2DD4BF)
+    isKeepT -> if (isConnected) KeepThemePalette.AuroraCyan else Color(0xFF818CF8)
+    isLight -> if (isConnected) Color(0xFF0E7490) else Color(0xFF06B6D4)
+    else -> if (isConnected) Color(0xFF22D3EE) else Color(0xFF38BDF8)
   }
   val goldAccent = if (isLight) Color(0xFFD97706) else KeepThemePalette.SacredGold
   val brightHighlight = when {
-    isKeepT -> KeepThemePalette.SacredGoldSoft
-    isLight -> if (isConnected) Color(0xFF065F46) else Color(0xFF025352)
-    else -> if (isConnected) Color(0xFFA7F3D0) else Color(0xFF99F6E4)
+    isKeepT -> if (isConnected) KeepThemePalette.SacredGoldSoft else Color(0xFF7DD3FC)
+    isLight -> if (isConnected) Color(0xFF065F46) else Color(0xFF1D4ED8)
+    else -> if (isConnected) Color(0xFFA7F3D0) else Color(0xFF93C5FD)
   }
   val deepShadowEdge = when {
     isKeepT -> KeepThemePalette.BorderAmethyst
-    isLight -> Color(0xFFB2BEB5)
-    else -> Color(0xFF132A36)
+    isLight -> Color(0xFFBFDBFE)
+    else -> Color(0xFF1E3A5F)
   }
   val surfaceTop = when {
-    isKeepT -> if (isConnected) Color(0xFF1C1844) else Color(0xFF1B133D)
-    isLight -> if (isConnected) Color(0xFFF0FDF8) else Color(0xFFFFFFFF)
-    else -> if (isConnected) Color(0xFF072326) else Color(0xFF091B26)
+    isKeepT -> if (isConnected) Color(0xFF1C1844) else Color(0xFF0F1F44)
+    isLight -> if (isConnected) Color(0xFFF0FDF8) else Color(0xFFF0F7FF)
+    else -> if (isConnected) Color(0xFF072326) else Color(0xFF0B1C38)
   }
   val surfaceMid = when {
-    isKeepT -> if (isConnected) Color(0xFF110E2D) else Color(0xFF110B28)
-    isLight -> if (isConnected) Color(0xFFE6F7F0) else Color(0xFFF5F5F5)
-    else -> if (isConnected) Color(0xFF04161A) else Color(0xFF05121B)
+    isKeepT -> if (isConnected) Color(0xFF110E2D) else Color(0xFF0A1430)
+    isLight -> if (isConnected) Color(0xFFE6F7F0) else Color(0xFFE3F0FF)
+    else -> if (isConnected) Color(0xFF04161A) else Color(0xFF071329)
   }
   val surfaceBottom = when {
     isKeepT -> Color(0xFF070415)
-    isLight -> if (isConnected) Color(0xFFD5EFE5) else Color(0xFFE7ECE9)
-    else -> if (isConnected) Color(0xFF020B0F) else Color(0xFF02090F)
+    isLight -> if (isConnected) Color(0xFFD5EFE5) else Color(0xFFD2E5FF)
+    else -> if (isConnected) Color(0xFF020B0F) else Color(0xFF040B1A)
   }
   val unifiedOuterShape = RoundedCornerShape(if (isKeepT) 15.dp else 12.dp)
   val rightSquareShape = RoundedCornerShape(
@@ -5055,14 +5074,14 @@ fun CyberGraphicalConnectDeck(
                   if (isLight) listOf(Color(0xFF047857), Color(0xFF0E7490), Color(0xFFD97706), Color(0xFF059669), Color(0xFF047857))
                   else listOf(Color(0xFF34D399), Color(0xFF22D3EE), Color(0xFFFBBF24), Color(0xFF10B981), Color(0xFF34D399))
                 } else {
-                  if (isLight) listOf(Color(0xFF025352), Color(0xFF94A3B8), Color(0xFF0F766E), Color(0xFFCBD5E1), Color(0xFF025352))
-                  else listOf(Color(0xFF2DD4BF), Color(0xFF1E3A4C), Color(0xFF5EEAD4), Color(0xFF134E4A), Color(0xFF2DD4BF))
+                  if (isLight) listOf(Color(0xFF2563EB), Color(0xFF06B6D4), Color(0xFF6366F1), Color(0xFF0EA5E9), Color(0xFF2563EB))
+                  else listOf(Color(0xFF38BDF8), Color(0xFF3B82F6), Color(0xFF818CF8), Color(0xFF06B6D4), Color(0xFF38BDF8))
                 },
                 center = coreCenter
               ),
               radius = sphereR,
               center = coreCenter,
-              style = Stroke(width = 1.25.dp.toPx())
+              style = Stroke(width = 1.35.dp.toPx())
             )
             val innerClipR = sphereR * 0.90f
             drawCircle(
@@ -5182,8 +5201,8 @@ fun CyberGraphicalConnectDeck(
                   )
                 }
 
-                // Counter-rotating Sacred Star-Hexagram (Merkaba geometry) + 6 gold starlight nodes
-                rotate(degrees = -orbitAngle * 0.65f, pivot = coreCenter) {
+                // Counter-rotating Sacred Star-Hexagram (seamless 360° continuous rotation)
+                rotate(degrees = -orbitAngle, pivot = coreCenter) {
                   val rStar = innerClipR * 0.86f
                   val tri1 = Path()
                   val tri2 = Path()
@@ -5239,9 +5258,9 @@ fun CyberGraphicalConnectDeck(
                 center = coreCenter
               )
             } else {
-              // Standby Mode: Minimalist Sacred Seed of Life + Rotating Crystalline Hexagon
+              // Standby Mode: Luminous Royal-Sapphire & Electric-Cyan Flower of Life with seamless continuous 360° rotation
               clipPath(medallionClipPath) {
-                rotate(degrees = -orbitAngle * 0.55f, pivot = coreCenter) {
+                rotate(degrees = -orbitAngle, pivot = coreCenter) {
                   val rHex = innerClipR * 0.86f
                   val hexPath = Path()
                   for (i in 0 until 6) {
@@ -5250,33 +5269,33 @@ fun CyberGraphicalConnectDeck(
                     val vy = coreCenter.y + sin(rad).toFloat() * rHex
                     if (i == 0) hexPath.moveTo(vx, vy) else hexPath.lineTo(vx, vy)
                     drawCircle(
-                      color = (if (isLight) Color(0xFF025352) else Color(0xFF5EEAD4)).copy(alpha = 0.78f),
-                      radius = 1.15.dp.toPx(),
+                      color = (if (isLight) Color(0xFF2563EB) else Color(0xFF38BDF8)).copy(alpha = 0.88f),
+                      radius = 1.25.dp.toPx(),
                       center = Offset(vx, vy)
                     )
                   }
                   hexPath.close()
                   drawPath(
                     path = hexPath,
-                    color = (if (isLight) Color(0xFF64748B) else Color(0xFF2DD4BF)).copy(alpha = 0.36f),
-                    style = Stroke(width = 0.75.dp.toPx())
+                    color = (if (isLight) Color(0xFF6366F1) else Color(0xFF818CF8)).copy(alpha = 0.45f),
+                    style = Stroke(width = 0.85.dp.toPx())
                   )
                 }
-                rotate(degrees = orbitAngle * 0.85f, pivot = coreCenter) {
+                rotate(degrees = orbitAngle, pivot = coreCenter) {
                   val rSeed = innerClipR * 0.44f
                   val seedBrush = Brush.sweepGradient(
                     colors = if (isLight) listOf(
-                      Color(0xFF025352),
-                      Color(0xFF0F766E),
-                      Color(0xFF64748B),
-                      Color(0xFF0D9488),
-                      Color(0xFF025352)
+                      Color(0xFF1D4ED8),
+                      Color(0xFF06B6D4),
+                      Color(0xFF6366F1),
+                      Color(0xFF2563EB),
+                      Color(0xFF1D4ED8)
                     ) else listOf(
-                      Color(0xFF99F6E4),
-                      Color(0xFF2DD4BF),
-                      Color(0xFF64748B),
-                      Color(0xFF14B8A6),
-                      Color(0xFF99F6E4)
+                      Color(0xFF38BDF8),
+                      Color(0xFF3B82F6),
+                      Color(0xFFA5B4FC),
+                      Color(0xFF22D3EE),
+                      Color(0xFF38BDF8)
                     ),
                     center = coreCenter
                   )
@@ -5290,14 +5309,14 @@ fun CyberGraphicalConnectDeck(
                       brush = seedBrush,
                       radius = rSeed,
                       center = cPos,
-                      style = Stroke(width = 1.0.dp.toPx())
+                      style = Stroke(width = 1.1.dp.toPx())
                     )
                   }
                   drawCircle(
-                    color = (if (isLight) Color(0xFF025352) else Color(0xFF99F6E4)).copy(alpha = 0.85f),
+                    color = (if (isLight) Color(0xFF1D4ED8) else Color(0xFF7DD3FC)).copy(alpha = 0.90f),
                     radius = rSeed,
                     center = coreCenter,
-                    style = Stroke(width = 1.1.dp.toPx())
+                    style = Stroke(width = 1.2.dp.toPx())
                   )
                 }
               }
@@ -5305,25 +5324,27 @@ fun CyberGraphicalConnectDeck(
                 brush = Brush.radialGradient(
                   colors = if (isLight) listOf(
                     Color(0xFFFFFFFF),
-                    Color(0xFF0F766E).copy(alpha = 0.65f),
+                    Color(0xFF38BDF8).copy(alpha = 0.72f),
+                    Color(0xFF2563EB).copy(alpha = 0.45f),
                     Color.Transparent
                   ) else listOf(
-                    Color(0xFFCCFBF1),
-                    Color(0xFF2DD4BF).copy(alpha = 0.68f),
+                    Color(0xFFFFFFFF),
+                    Color(0xFF7DD3FC).copy(alpha = 0.82f),
+                    Color(0xFF3B82F6).copy(alpha = 0.55f),
                     Color.Transparent
                   ),
                   center = coreCenter,
-                  radius = baseR * 0.30f * glowPulse.coerceAtMost(1.06f)
+                  radius = baseR * 0.34f * glowPulse.coerceAtMost(1.08f)
                 ),
-                radius = baseR * 0.30f * glowPulse.coerceAtMost(1.06f),
+                radius = baseR * 0.34f * glowPulse.coerceAtMost(1.08f),
                 center = coreCenter
               )
             }
           }
           val statusLedColor = if (isLight) {
-            if (isConnected) Color(0xFF059669) else Color(0xFF025352)
+            if (isConnected) Color(0xFF059669) else Color(0xFF2563EB)
           } else {
-            if (isConnected) Color(0xFF34D399) else Color(0xFF2DD4BF)
+            if (isConnected) Color(0xFF34D399) else Color(0xFF38BDF8)
           }
           Box(
             contentAlignment = Alignment.Center,

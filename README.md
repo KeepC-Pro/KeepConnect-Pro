@@ -19,7 +19,7 @@
   <img src="https://img.shields.io/badge/Kotlin-2.0.20-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Compose" />
   <img src="https://img.shields.io/badge/Cores-Go%20%7C%20Rust%20%7C%20C%2B%2B-00ADD8?style=flat-square" alt="Native Cores" />
-  <img src="https://img.shields.io/badge/Release-v1.1.3-2563EB?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Release-v1.1.4-2563EB?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/CI-GitHub%20Actions%20Signed-10B981?style=flat-square&logo=githubactions&logoColor=white" alt="CI" />
   <img src="https://img.shields.io/badge/License-GPLv3-blue?style=flat-square" alt="License" />
 </p>
@@ -28,9 +28,9 @@
 
 ## App Preview
 
-| Home & Flower of Life Deck | Psiphon & Cloudflare WARP Hub | 7-in-1 Pro Network Scanners | Sculpted Settings & Core Control |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" alt="Home Screen" width="210" /> | <img src="docs/screenshots/services.png" alt="Psiphon & Cloudflare WARP" width="210" /> | <img src="docs/screenshots/scanners.png" alt="Pro Scanners" width="210" /> | <img src="docs/screenshots/settings.png" alt="Settings" width="210" /> |
+| Sculpted Settings & Control Deck | Free VPN Services & Tunnels (Psiphon • WARP • Firefox • Riseup • SSH) |
+| :---: | :---: |
+| <img src="docs/screenshots/settings.jpg" alt="Settings & Control Deck" width="280" /> | <img src="docs/screenshots/services.jpg" alt="Free VPN Services & Tunnels" width="280" /> |
 
 ---
 

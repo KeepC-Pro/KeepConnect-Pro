@@ -69,41 +69,15 @@ object CoreBridge {
         if (specificFd == activeSafeTunFd) {
             activeSafeTunFd = -1
         }
-        if (specificFd > 2) {
+        // Safety: NEVER adopt/close the Java-owned vpnInterface fd (triggers Android fdsan SIGABRT).
+        if (specificFd > 2 && specificFd != com.example.vpnclient.service.TunnelVpnService.lastTunFd) {
             try {
                 val target = android.system.Os.readlink("/proc/self/fd/$specificFd").lowercase()
-                if (target.contains("tun")) {
+                if (target == "/dev/tun" || target.endsWith("/tun") || target.contains("dev/net/tun")) {
                     ParcelFileDescriptor.adoptFd(specificFd).close()
                 }
             } catch (_: Throwable) {}
         }
-    }
-
-    /**
-     * Android 14–17 safety net: sweeps /proc/self/fd for any leaked or dup'd /dev/tun descriptors
-     * so Linux destroys the tun0 interface immediately on disconnect and restores default routing/DNS
-     * for all domestic apps (including Iranian banking apps).
-     */
-    fun forceReleaseAllTunFds() {
-        val tracked = activeSafeTunFd
-        activeSafeTunFd = -1
-        if (tracked > 2) {
-            forceReleaseSafeFd(tracked)
-        }
-        try {
-            val fdDir = File("/proc/self/fd")
-            val entries = fdDir.list() ?: return
-            for (name in entries) {
-                val fdNum = name.toIntOrNull() ?: continue
-                if (fdNum <= 2) continue
-                try {
-                    val link = android.system.Os.readlink("/proc/self/fd/$fdNum").lowercase()
-                    if (link == "/dev/tun" || link.endsWith("/tun") || link.contains("dev/net/tun")) {
-                        ParcelFileDescriptor.adoptFd(fdNum).close()
-                    }
-                } catch (_: Throwable) {}
-            }
-        } catch (_: Throwable) {}
     }
 
     private fun detachSafeFd(rawFd: Int): Int {
@@ -1574,8 +1548,6 @@ object CoreBridge {
         val fdToRelease = activeSafeTunFd
         activeSafeTunFd = -1
         val stopTask = Runnable {
-            // Release duplicated /dev/tun descriptor FIRST so any native epoll/read loop unblocks immediately
-            try { forceReleaseSafeFd(fdToRelease) } catch (_: Throwable) {}
             if (!keepAwgProxy) {
                 try { AwgLocalProxy.stop() } catch (_: Throwable) {}
             }
@@ -1596,8 +1568,8 @@ object CoreBridge {
                     AppLogger.log("stopXray error: ${e.message}")
                 }
             }
-            // Final sweep to ensure zero zombie /dev/tun fds remain on Android 14–17
-            try { forceReleaseAllTunFds() } catch (_: Throwable) {}
+            // Release ONLY our own detached dup /dev/tun fd AFTER stopLoop() has exited (100% fdsan-safe)
+            try { forceReleaseSafeFd(fdToRelease) } catch (_: Throwable) {}
         }
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
             val fut = teardownExecutor.submit(stopTask)

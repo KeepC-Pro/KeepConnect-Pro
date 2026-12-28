@@ -4,7 +4,7 @@
   <img src="docs/logo.png" alt="لوگوی KeepConnect Pro" width="128" />
 </p>
 
-<h1 align="center">KeepConnect Pro (KpC Pro) — نسخه v1.1.3</h1>
+<h1 align="center">KeepConnect Pro (KpC Pro) — نسخه v1.1.4</h1>
 
 <p align="center">
   <a href="README.md"><b>English Documentation (README.md)</b></a> •
@@ -20,9 +20,9 @@
 
 ### تصاویر محیط برنامه
 
-| صفحه اصلی (Flower of Life) | هاب سایفون و کلودفلر WARP | اسکنرهای حرفه‌ای ۷گانه | تنظیمات و کنترل هسته |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" alt="صفحه اصلی" width="210" /> | <img src="docs/screenshots/services.png" alt="سایفون و کلودفلر WARP" width="210" /> | <img src="docs/screenshots/scanners.png" alt="اسکنرها" width="210" /> | <img src="docs/screenshots/settings.png" alt="تنظیمات" width="210" /> |
+| تنظیمات و کنترل هسته | سرویس‌های رایگان و تونل‌ها (Psiphon • WARP • Firefox • Riseup • SSH) |
+| :---: | :---: |
+| <img src="docs/screenshots/settings.jpg" alt="تنظیمات" width="280" /> | <img src="docs/screenshots/services.jpg" alt="سرویس‌های رایگان" width="280" /> |
 
 ---
 
@@ -44,10 +44,11 @@
 - **Firefox VPN (Mozilla FPN)** — نمایش حجم مصرفی، انتخاب شهر و پل HTTP/2 و HTTP/1.1
 - **Riseup VPN** — دریافت گواهی Anti-DPI و ذخیره دائمی لیست سرورها
 
-### ویژگی‌های جدید نسخه v1.1.3
-- **سازگاری کامل با اندروید ۱۴ تا ۱۷**: آزادسازی فوری و کامل TUN و مسیرهای شبکه هنگام قطع اتصال (رفع کامل مشکل باز نشدن همراه بانک‌ها و سرویس‌های داخلی پس از قطع VPN)
-- **کنسول زنده DogLog**: نمایش لحظه‌ای رویدادها، خطاها و تست مستقیم هر کانفیگ
-- **آیکون و شورتکات‌های جدید KC**: آیکون اپلیکیشن، شورتکات‌های لانچر اندروید و تایل‌های Quick Settings یکپارچه
+### ویژگی‌های جدید نسخه v1.1.4
+- **سازگاری کامل با اندروید ۱۴ تا ۱۷**: آزادسازی امن و فوری TUN (کاملاً سازگار با `fdsan` اندروید و رفع مشکل کرش هنگام اتصال و باز نشدن همراه بانک‌ها پس از قطع VPN)
+- **کنسول زنده DogLog**: نمایش لحظه‌ای رویدادها، خطاها و تست مستقیم هر کانفیگ با آیکون اختصاصی سگ
+- **هاب یکپارچه سرویس‌های رایگان**: سایفون، کلودفلر WARP/MASQUE، فایرفاکس VPN، رایزآپ و SSH یکجا در بخش Free VPN Services & Tunnels
+- **آیکون و شورتکات‌های جدید KC**: آیکون اپلیکیشن، شورتکات‌های لانچر اندروید، چرخش پیوسته ۳۶۰ درجه Flower of Life و تایل‌های Quick Settings یکپارچه
 - **بیلد و ریلیز خودکار با GitHub Actions**: تمام نسخه‌های امضاشده (`arm64-v8a`، `armeabi-v7a`، `x86`، `x86_64`، `universal` و `fdroid`) به‌صورت مستقیم توسط GitHub Actions ساخته و منتشر می‌شوند.
 
 ---

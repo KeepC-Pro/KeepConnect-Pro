@@ -78,7 +78,8 @@ import kotlinx.coroutines.withContext
 fun FirefoxVpnDialog(
     onImportNode: (ServerNode, Boolean) -> Unit,
     onApplyPinnedIpToConfigs: (String) -> Unit = {},
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    embedded: Boolean = false
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -287,11 +288,14 @@ fun FirefoxVpnDialog(
         spinAngle = 0f
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxSize(), color = AppTheme.PureBlack) {
+    val mainBody: @Composable () -> Unit = {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = if (embedded) Color.Transparent else AppTheme.PureBlack
+        ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Clean Firefox Ocean-Blue & Flame-Orange Top Glow Backdrop (Zero Pink/Purple)
-                if (!isLight) {
+                if (!isLight && !embedded) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -309,7 +313,9 @@ fun FirefoxVpnDialog(
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = if (embedded) 0.dp else 14.dp, vertical = if (embedded) 2.dp else 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // ==================== 1. MODERN GRAPHICAL HEADER ====================
@@ -408,14 +414,16 @@ fun FirefoxVpnDialog(
                             }
                         }
 
-                        Surface(
-                            color = fxCardBg,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(0.85.dp, fxCardBorder),
-                            modifier = Modifier.size(36.dp).clickable { onDismiss() }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = AppTheme.GrayLight, modifier = Modifier.size(18.dp))
+                        if (!embedded) {
+                            Surface(
+                                color = fxCardBg,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(0.85.dp, fxCardBorder),
+                                modifier = Modifier.size(36.dp).clickable { onDismiss() }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = AppTheme.GrayLight, modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                     }
@@ -1724,6 +1732,14 @@ fun FirefoxVpnDialog(
                     }
                 }
             }
+        }
+    }
+
+    if (embedded) {
+        mainBody()
+    } else {
+        Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            mainBody()
         }
     }
 

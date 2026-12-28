@@ -40,8 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -479,10 +477,10 @@ fun DiagnosticOverlay(content: @Composable () -> Unit = {}) {
                                         .background(if (isLiveFollow) Color(0xFF2DD4BF).copy(alpha = pulseAlpha) else Color(0xFFF59E0B))
                                 )
                                 Icon(
-                                    imageVector = ImageVector.vectorResource(com.example.vpnclient.R.drawable.ic_dog_log),
+                                    painter = androidx.compose.ui.res.painterResource(id = com.example.vpnclient.R.drawable.ic_dog_log),
                                     contentDescription = "DogLog",
                                     tint = if (isLiveFollow) Color(0xFF2DD4BF) else Color(0xFFF59E0B),
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = "DogLog [${if (isLiveFollow) "LIVE" else "PAUSED"} • ${filteredLines.size}] | ${if (isVpnUp) "CONNECTED ($protoLabel)" else "STANDBY"} | ${CoreBridge.activeEngineLabel}",

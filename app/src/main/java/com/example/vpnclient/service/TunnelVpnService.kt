@@ -368,7 +368,6 @@ class TunnelVpnService : VpnService() {
             vpnInterface = null
             pfd?.close()
         } catch (_: Throwable) {}
-        try { CoreBridge.forceReleaseAllTunFds() } catch (_: Throwable) {}
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
             cm?.bindProcessToNetwork(null)
@@ -1059,7 +1058,6 @@ class TunnelVpnService : VpnService() {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) setUnderlyingNetworks(null)
                             } catch (_: Throwable) {}
                             try { vpnInterface = null; pfd.close() } catch (_: Throwable) {}
-                            try { CoreBridge.forceReleaseAllTunFds() } catch (_: Throwable) {}
                             return@synchronized
                         }
                         tunFd = pfd.fd
@@ -1072,7 +1070,6 @@ class TunnelVpnService : VpnService() {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) setUnderlyingNetworks(null)
                             } catch (_: Throwable) {}
                             try { val p = vpnInterface; vpnInterface = null; p?.close() } catch (_: Throwable) {}
-                            try { CoreBridge.forceReleaseAllTunFds() } catch (_: Throwable) {}
                         }
                         return@synchronized
                     }
@@ -1089,7 +1086,6 @@ class TunnelVpnService : VpnService() {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) setUnderlyingNetworks(null)
                             } catch (_: Throwable) {}
                             try { val p = vpnInterface; vpnInterface = null; p?.close() } catch (_: Throwable) {}
-                            try { CoreBridge.forceReleaseAllTunFds() } catch (_: Throwable) {}
                         }
                         return@synchronized
                     }
@@ -1155,15 +1151,13 @@ class TunnelVpnService : VpnService() {
                 setUnderlyingNetworks(null)
             }
         } catch (_: Throwable) {}
-        // 3) Close Android VpnService ParcelFileDescriptor
+        // 3) Close Android VpnService ParcelFileDescriptor (fdsan-safe Java owner close)
         try {
             val pfd = vpnInterface
             vpnInterface = null
             pfd?.close()
         } catch (_: Throwable) {}
-        // 4) Final /proc/self/fd sweep so zero zombie tun0 fds keep netd routes alive
-        try { CoreBridge.forceReleaseAllTunFds() } catch (_: Throwable) {}
-        // 5) Reset any process network binding so domestic & banking apps immediately get clean default network/DNS
+        // 4) Reset any process network binding so domestic & banking apps immediately get clean default network/DNS
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
             cm?.bindProcessToNetwork(null)

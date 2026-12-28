@@ -35,13 +35,15 @@ import java.util.UUID
  * Unified Services Hub for:
  *  - Tab 0: Psiphon Tunnel (Native libpsiphon-tunnel-core.so + bundled RSA-signed server list + MASQUE chaining)
  *  - Tab 1: Cloudflare WARP & MASQUE (H2 / H3 / WireGuard UDP / WARP-in-WARP + 1-tap key register & scanner)
- *  - Tab 2: Riseup VPN (Official LEAP v3 OpenVPN API with Anti-DPI cert fetch & cached gateways)
- *  - Tab 3: SSH Dynamic SOCKS5 Tunnel (JSch password or PEM private key)
+ *  - Tab 2: Firefox VPN (Mozilla Free IP Protection via Fastly H2/H1 with live quota & scanner)
+ *  - Tab 3: Riseup VPN (Official LEAP v3 OpenVPN API with Anti-DPI cert fetch & cached gateways)
+ *  - Tab 4: SSH Dynamic SOCKS5 Tunnel (JSch password or PEM private key)
  */
 @Composable
 fun ExtraFreeVpnHubDialog(
     initialTab: Int = 0,
     onImportNode: (ServerNode, Boolean) -> Unit,
+    onApplyPinnedIpToConfigs: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -49,7 +51,7 @@ fun ExtraFreeVpnHubDialog(
     val isFa = AppTheme.isFa
     val accent = Color(0xFF2DD4BF)
 
-    var activeTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
+    var activeTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     var statusBanner by remember { mutableStateOf("") }
 
     // ==================== TAB 0: PSIPHON STATE ====================
@@ -231,28 +233,34 @@ fun ExtraFreeVpnHubDialog(
             ) {
                 KpcSculptedHeaderCard(
                     title = if (isFa) "سرویس‌های رایگان و تونل‌ها" else "Free VPN Services & Tunnels",
-                    subtitle = "Psiphon • Cloudflare WARP • Riseup • SSH",
+                    subtitle = "Psiphon • WARP • Firefox • Riseup • SSH",
                     icon = Icons.Rounded.Public,
                     colorStart = Color(0xFF06B6D4),
                     colorEnd = Color(0xFF2563EB),
                     onDismiss = onDismiss
                 )
 
-                // Sculpted 4-Tab Switcher
+                // Sculpted 5-Tab Switcher
                 Settings3DCard(accent = accent) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         listOf(
                             Triple(0, "Psiphon", Color(0xFFE11D48) to Color(0xFFBE123C)),
                             Triple(1, "WARP", Color(0xFFF97316) to Color(0xFFEA580C)),
-                            Triple(2, "Riseup", Color(0xFF10B981) to Color(0xFF059669)),
-                            Triple(3, "SSH", Color(0xFF06B6D4) to Color(0xFF0284C7))
+                            Triple(2, "Firefox", Color(0xFFFF7139) to Color(0xFF0060DF)),
+                            Triple(3, "Riseup", Color(0xFF10B981) to Color(0xFF059669)),
+                            Triple(4, "SSH", Color(0xFF06B6D4) to Color(0xFF0284C7))
                         ).forEach { (id, lbl, grad) ->
                             Settings3DKeycap(
                                 label = lbl,
                                 selected = activeTab == id,
                                 accentStart = grad.first,
                                 accentEnd = grad.second,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.width(78.dp)
                             ) {
                                 activeTab = id
                                 statusBanner = ""
@@ -279,7 +287,17 @@ fun ExtraFreeVpnHubDialog(
                     }
                 }
 
-                Column(
+                if (activeTab == 2) {
+                    // ==================== TAB 2: FIREFOX VPN (EMBEDDED) ====================
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        FirefoxVpnDialog(
+                            onImportNode = onImportNode,
+                            onApplyPinnedIpToConfigs = onApplyPinnedIpToConfigs,
+                            onDismiss = onDismiss,
+                            embedded = true
+                        )
+                    }
+                } else Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState()),
@@ -786,8 +804,8 @@ fun ExtraFreeVpnHubDialog(
                             }
                         }
 
-                        // ==================== TAB 2: RISEUP VPN (LEAP OPENVPN) ====================
-                        2 -> {
+                        // ==================== TAB 3: RISEUP VPN (LEAP OPENVPN) ====================
+                        3 -> {
                             Settings3DCard(accent = Color(0xFF10B981)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -921,8 +939,8 @@ fun ExtraFreeVpnHubDialog(
                             }
                         }
 
-                        // ==================== TAB 3: SSH DYNAMIC SOCKS5 TUNNEL ====================
-                        3 -> {
+                        // ==================== TAB 4: SSH DYNAMIC SOCKS5 TUNNEL ====================
+                        4 -> {
                             Settings3DCard(accent = Color(0xFF06B6D4)) {
                                 Text(
                                     text = if (isFa) "ساخت تونل مستقیم SSH (Dynamic SOCKS5)" else "SSH Dynamic SOCKS5 Tunnel",
