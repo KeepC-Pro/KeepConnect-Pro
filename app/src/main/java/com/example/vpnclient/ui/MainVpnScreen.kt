@@ -1257,21 +1257,35 @@ fun MainVpnScreen() {
         pingingMap[target.id] = true
         coroutineScope.launch {
             try {
-                val (delayMs, bestFlag) = withContext(Dispatchers.IO) {
-                    val d = PingHelper.measureRealDelay(target.address, target.port, target.rawConfig)
-                    val f = GeoIpHelper.resolveCountryFlag(target.address, target.name, target.rawConfig, target.port, forceOnline = true)
-                    if (f != GeoIpHelper.GLOBE_EMOJI) {
-                        GeoIpHelper.markServerResolvedEndpoint(target.id, target.address, target.port)
-                    }
-                    d to f
+                // Measure real delay immediately WITHOUT blocking on external GeoIP HTTP calls
+                val delayMs = withContext(Dispatchers.IO) {
+                    PingHelper.measureRealDelay(target.address, target.port, target.rawConfig, timeoutMs = 3500)
                 }
                 val idx = servers.indexOfFirst { it.id == target.id }
                 if (idx != -1) {
-                    servers[idx] = servers[idx].copy(pingMs = delayMs, countryFlag = bestFlag)
+                    val curFlag = servers[idx].countryFlag.ifBlank { resolvedFlag ?: GeoIpHelper.GLOBE_EMOJI }
+                    servers[idx] = servers[idx].copy(pingMs = delayMs, countryFlag = curFlag)
                     LocalSettings.saveServers(context, servers.toList())
                 }
             } finally {
                 pingingMap[target.id] = false
+            }
+            // Refresh country flag lazily in the background only if needed (never delays ping display!)
+            if (forceFlagRefresh || GeoIpHelper.needsServerFlagRefresh(target.id, target.address, target.port, target.countryFlag)) {
+                launch {
+                    val bestFlag = withContext(Dispatchers.IO) {
+                        val f = GeoIpHelper.resolveCountryFlag(target.address, target.name, target.rawConfig, target.port, forceOnline = forceFlagRefresh)
+                        if (f != GeoIpHelper.GLOBE_EMOJI) {
+                            GeoIpHelper.markServerResolvedEndpoint(target.id, target.address, target.port)
+                        }
+                        f
+                    }
+                    val idx2 = servers.indexOfFirst { it.id == target.id }
+                    if (idx2 != -1 && bestFlag != GeoIpHelper.GLOBE_EMOJI && servers[idx2].countryFlag != bestFlag) {
+                        servers[idx2] = servers[idx2].copy(countryFlag = bestFlag)
+                        LocalSettings.saveServers(context, servers.toList())
+                    }
+                }
             }
         }
     }
@@ -1283,19 +1297,52 @@ fun MainVpnScreen() {
         snapshot.forEach { pingingMap[it.id] = true }
         coroutineScope.launch {
             try {
-                for (node in snapshot) {
-                    val (delayMs, bestFlag) = withContext(Dispatchers.IO) {
-                        val d = PingHelper.measureRealDelay(node.address, node.port, node.rawConfig)
-                        val f = GeoIpHelper.resolveCountryFlag(node.address, node.name, node.rawConfig, node.port, forceOnline = true)
-                        d to f
-                    }
-                    val idx = servers.indexOfFirst { it.id == node.id }
-                    if (idx != -1) {
-                        servers[idx] = servers[idx].copy(pingMs = delayMs, countryFlag = bestFlag)
-                    }
-                    pingingMap[node.id] = false
+                // Run up to 6 pings concurrently so 20–50 VLESS configs finish in seconds instead of minutes
+                val semaphore = kotlinx.coroutines.sync.Semaphore(6)
+                kotlinx.coroutines.coroutineScope {
+                    snapshot.map { node ->
+                        launch {
+                            semaphore.acquire()
+                            try {
+                                val delayMs = withContext(Dispatchers.IO) {
+                                    PingHelper.measureRealDelay(node.address, node.port, node.rawConfig, timeoutMs = 3500)
+                                }
+                                val idx = servers.indexOfFirst { it.id == node.id }
+                                if (idx != -1) {
+                                    servers[idx] = servers[idx].copy(pingMs = delayMs)
+                                }
+                            } finally {
+                                pingingMap[node.id] = false
+                                semaphore.release()
+                            }
+                        }
+                    }.forEach { it.join() }
                 }
                 LocalSettings.saveServers(context, servers.toList())
+                // Lazily refresh any missing flags in background without slowing down Ping All
+                launch(Dispatchers.IO) {
+                    var changed = false
+                    for (node in snapshot) {
+                        if (GeoIpHelper.needsServerFlagRefresh(node.id, node.address, node.port, node.countryFlag)) {
+                            val f = GeoIpHelper.resolveCountryFlag(node.address, node.name, node.rawConfig, node.port, forceOnline = false)
+                            if (f != GeoIpHelper.GLOBE_EMOJI) {
+                                GeoIpHelper.markServerResolvedEndpoint(node.id, node.address, node.port)
+                                withContext(Dispatchers.Main) {
+                                    val idx = servers.indexOfFirst { it.id == node.id }
+                                    if (idx != -1 && servers[idx].countryFlag != f) {
+                                        servers[idx] = servers[idx].copy(countryFlag = f)
+                                        changed = true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (changed) {
+                        withContext(Dispatchers.Main) {
+                            LocalSettings.saveServers(context, servers.toList())
+                        }
+                    }
+                }
             } finally {
                 snapshot.forEach { pingingMap[it.id] = false }
                 isTestingPings = false

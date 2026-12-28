@@ -1581,8 +1581,46 @@ object CoreBridge {
         }
     }
 
+    private val pingTimeoutExecutor = java.util.concurrent.Executors.newCachedThreadPool { r ->
+        Thread(r, "KpcPingProbe").apply { isDaemon = true }
+    }
+
+    private fun measureOutboundDelayBounded(jsonStr: String, url: String, timeoutMs: Int): Long {
+        val fut = pingTimeoutExecutor.submit<Long> {
+            try {
+                Libv2ray.measureOutboundDelay(jsonStr, url)
+            } catch (_: Throwable) {
+                -1L
+            }
+        }
+        return try {
+            fut.get(timeoutMs.toLong().coerceIn(2200L, 4800L), java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (_: Throwable) {
+            fut.cancel(true)
+            -1L
+        }
+    }
+
+    private fun fastTcpPreCheckAndResolve(host: String, port: Int, timeoutMs: Int = 1350): Pair<Long, String?> {
+        val cleanHost = host.trim().removeSurrounding("[", "]")
+        if (cleanHost.isBlank() || port !in 1..65535) return -1L to null
+        return try {
+            val addr = java.net.InetAddress.getByName(cleanHost)
+            val resolvedIp = addr.hostAddress
+            val start = System.nanoTime()
+            Socket().use { socket ->
+                socket.tcpNoDelay = true
+                socket.connect(InetSocketAddress(addr, port), timeoutMs)
+            }
+            val rtt = ((System.nanoTime() - start) / 1_000_000L).coerceAtLeast(1L)
+            rtt to resolvedIp
+        } catch (_: Throwable) {
+            -1L to null
+        }
+    }
+
     @JvmOverloads
-    fun measurePing(configOrUri: String, url: String = "https://www.gstatic.com/generate_204", timeoutMs: Int = 3000): Long {
+    fun measurePing(configOrUri: String, url: String = "https://www.gstatic.com/generate_204", timeoutMs: Int = 3500): Long {
         val trimmed = configOrUri.trim()
         if (trimmed.isEmpty()) return -1L
 
@@ -1658,11 +1696,26 @@ object CoreBridge {
             return -1L
         }
 
+        // Fast TCP pre-check for direct TCP-based protocols (VLESS/VMess/Trojan/SS/Socks/HTTP):
+        // resolves IP once and fails fast in ~1.3s on dead/blocked servers instead of hanging 10–12s in Go.
+        var preResolvedIp: String? = null
+        val isDirectTcpProto = parsedCheck != null &&
+            parsedCheck.chainProxyUri.isBlank() &&
+            parsedCheck.server.isNotBlank() &&
+            parsedCheck.port in 1..65535 &&
+            parsedCheck.protocol.lowercase() in listOf("vless", "vmess", "trojan", "ss", "shadowsocks", "ssr", "socks", "socks5", "http", "https") &&
+            parsedCheck.networkType.lowercase() !in listOf("kcp", "mkcp", "quic", "hysteria", "hysteria2")
+        if (isDirectTcpProto && parsedCheck != null) {
+            val (tcpRtt, ip) = fastTcpPreCheckAndResolve(parsedCheck.server, parsedCheck.port, timeoutMs.coerceAtMost(1400))
+            if (tcpRtt <= 0L) return -1L
+            preResolvedIp = ip
+        }
+
         val jsonConfig = if (trimmed.startsWith("{")) {
             ConfigGenerator.sanitizeRawJson(trimmed)
         } else {
             try {
-                enrichConfigWithChainAndProtocols(ConfigGenerator.generateForPing(trimmed), trimmed)
+                enrichConfigWithChainAndProtocols(ConfigGenerator.generateForPing(trimmed, preResolvedIp), trimmed)
             } catch (_: Throwable) { "" }
         }
 
@@ -1671,15 +1724,20 @@ object CoreBridge {
                 val root = JSONObject(jsonConfig)
                 root.put("inbounds", JSONArray())
                 sanitizeIpv6AndRouting(root, trimmed)
-                val delay = Libv2ray.measureOutboundDelay(root.toString(), url)
+                val delay = measureOutboundDelayBounded(root.toString(), url, timeoutMs.coerceIn(2800, 4500))
                 if (delay > 0L) return delay
             } catch (_: Throwable) {}
         }
 
+        if (isDirectTcpProto) {
+            // TCP was reachable, but real VLESS/proxy HTTP-204 handshake failed or timed out
+            return -1L
+        }
+
         if (parsedCheck != null && parsedCheck.server.isNotBlank()) {
-            val tcpRtt = measurePing(parsedCheck.server, parsedCheck.port, timeoutMs)
+            val tcpRtt = measurePing(parsedCheck.server, parsedCheck.port, timeoutMs.coerceAtMost(1800))
             if (tcpRtt > 0L) return tcpRtt
-            return measureQuicUdpPing(parsedCheck.server, parsedCheck.port, timeoutMs)
+            return measureQuicUdpPing(parsedCheck.server, parsedCheck.port, timeoutMs.coerceAtMost(1800))
         }
         return -1L
     }

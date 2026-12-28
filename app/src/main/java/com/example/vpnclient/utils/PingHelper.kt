@@ -34,7 +34,7 @@ object PingHelper {
                 }
             }
             val coreDelay = CoreBridge.measurePing(rawConfig, "https://www.gstatic.com/generate_204", timeoutMs)
-            if (coreDelay > 0L) return@withContext coreDelay.toInt()
+            return@withContext if (coreDelay > 0L) coreDelay.toInt() else -1
         }
 
         return@withContext measureTcpHandshake(address, port, timeoutMs)

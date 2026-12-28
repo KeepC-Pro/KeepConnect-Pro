@@ -213,12 +213,20 @@ object ConfigGenerator {
         }
     }
 
-    fun generateForPing(rawConfig: String): String {
+    @JvmOverloads
+    fun generateForPing(rawConfig: String, serverResolvedIp: String? = null): String {
         val trimmed = AmneziaConfigDecoder.normalizeInput(rawConfig).trim()
         if (trimmed.startsWith("{") || trimmed.startsWith("[")) return sanitizeRawJson(trimmed)
         val parsed = ConfigParser.parse(trimmed) ?: return ""
         ConfigParser.restoreAdvancedFields(parsed)
-        return buildCoreJson(parsed, bypassIran = false, minimal = true, enableTun = false, forPingTest = true)
+        return buildCoreJson(
+            parsed = parsed,
+            bypassIran = false,
+            minimal = true,
+            enableTun = false,
+            forPingTest = true,
+            serverResolvedIp = serverResolvedIp
+        )
     }
     fun generate(rawConfig: String, dns: DnsSettings = DnsSettings(), inbound: InboundSettings = InboundSettings()): String {
         val trimmed = AmneziaConfigDecoder.normalizeInput(rawConfig).trim()
@@ -290,6 +298,24 @@ object ConfigGenerator {
         }
 
         if (!isWireGuard) {
+            if (forPingTest && !isServerless && !isNativeXrayMitm && !isDnsTunnel) {
+                // Ultra-fast lightweight DNS for real-delay ping: zero DoH blocking & zero geoip/geosite I/O
+                root.put("dns", JSONObject().apply {
+                    put("hosts", JSONObject().apply {
+                        put("localhost", "127.0.0.1")
+                        if (!serverHost.matches(Regex("^\\d+\\.\\d+\\.\\d+\\.\\d+$")) && !serverHost.contains(":") && resolvedIp.isNotBlank()) {
+                            put(serverHost, resolvedIp)
+                        }
+                    })
+                    put("servers", JSONArray().apply {
+                        put("localhost")
+                        put("1.1.1.1")
+                        put("8.8.8.8")
+                    })
+                    put("queryStrategy", if (!enableIpv6) "UseIPv4" else "UseIP")
+                    put("tag", "dns-module")
+                })
+            } else {
             root.put("dns", JSONObject().apply {
                 put("hosts", JSONObject().apply {
                     put("domain:googleapis.cn", "googleapis.com")
@@ -387,6 +413,7 @@ object ConfigGenerator {
                 put("queryStrategy", if (!enableIpv6) "UseIPv4" else "UseIP")
                 put("tag", "dns-module")
             })
+            }
         }
         val inbounds = JSONArray()
         if (!forPingTest) {
@@ -1167,6 +1194,31 @@ object ConfigGenerator {
             outbounds.put(buildMitmRepackOutbound("tls-repack-custom", customDialTarget, customFrontSni, customVerify))
         }
         root.put("outbounds", outbounds)
+
+        if (forPingTest) {
+            // Minimal policy & routing for instant VLESS/VMess/Trojan/SS ping (skips loading 12MB geoip.dat/geosite.dat!)
+            root.put("policy", JSONObject().apply {
+                put("levels", JSONObject().apply {
+                    put("8", JSONObject().apply {
+                        put("connIdle", 10)
+                        put("downlinkOnly", 1)
+                        put("handshake", 3)
+                        put("uplinkOnly", 1)
+                    })
+                })
+            })
+            root.put("routing", JSONObject().apply {
+                put("domainStrategy", "AsIs")
+                put("rules", JSONArray().apply {
+                    put(JSONObject().apply {
+                        put("type", "field")
+                        put("network", "tcp,udp")
+                        put("outboundTag", "proxy")
+                    })
+                })
+            })
+            return root.toString()
+        }
 
         root.put("policy", JSONObject().apply {
             put("levels", JSONObject().apply {
